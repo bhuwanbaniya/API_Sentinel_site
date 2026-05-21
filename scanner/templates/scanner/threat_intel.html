@@ -83,6 +83,27 @@
 
   .popup-intel { color: var(--text-main); }
   .popup-intel strong { color: var(--accent); }
+
+  /* Animated Arcs */
+  .attack-arc {
+    stroke-dasharray: 10, 5;
+    animation: dash 20s linear infinite;
+    stroke: rgba(248, 81, 73, 0.4);
+    stroke-width: 1.5;
+    fill: none;
+    pointer-events: none;
+  }
+  @keyframes dash {
+    from { stroke-dashoffset: 500; }
+    to { stroke-dashoffset: 0; }
+  }
+
+  .hotspot-dot {
+    background: #ff7b72;
+    border-radius: 50%;
+    border: 1px solid white;
+    box-shadow: 0 0 5px #f85149;
+  }
 </style>
 
 <div class="header">
@@ -134,7 +155,50 @@
 
   const intelData = JSON.parse(document.getElementById('intel-data').textContent);
 
-  intelData.forEach(item => {
+  // Define some "Threat Hotspots" (Attacker origins)
+  const hotspots = [
+    { name: "Global Threat Node 1", lat: 55.75, lon: 37.61 },  // Moscow
+    { name: "Global Threat Node 2", lat: 39.90, lon: 116.40 }, // Beijing
+    { name: "Global Threat Node 3", lat: 39.03, lon: 125.75 }, // Pyongyang
+    { name: "Global Threat Node 4", lat: 35.68, lon: 51.38 },  // Tehran
+    { name: "Global Threat Node 5", lat: 52.36, lon: 4.89 },   // Amsterdam (Proxy Node)
+    { name: "Global Threat Node 6", lat: 37.77, lon: -122.41 } // San Fran
+  ];
+
+  // Helper to draw curved polyline (arc)
+  function drawArc(start, end) {
+    const latlngs = [];
+    const points = 30;
+    
+    // Calculate control point for curvature
+    const midPoint = [
+      (start[0] + end[0]) / 2 + (Math.random() - 0.5) * 10,
+      (start[1] + end[1]) / 2 + (Math.random() - 0.5) * 10
+    ];
+    
+    // Quadratic Bezier Curve
+    for (let i = 0; i <= points; i++) {
+        const t = i / points;
+        const lat = (1 - t) * (1 - t) * start[0] + 2 * (1 - t) * t * midPoint[0] + t * t * end[0];
+        const lon = (1 - t) * (1 - t) * start[1] + 2 * (1 - t) * t * midPoint[1] + t * t * end[1];
+        latlngs.push([lat, lon]);
+    }
+
+    const arc = L.polyline(latlngs, {
+        className: 'attack-arc'
+    }).addTo(map);
+    
+    return arc;
+  }
+
+  // Draw Hotspots
+  hotspots.forEach(h => {
+    L.marker([h.lat, h.lon], {
+        icon: L.divIcon({ className: 'hotspot-dot', iconSize: [6, 6] })
+    }).addTo(map).bindTooltip(h.name);
+  });
+
+  intelData.forEach((item, index) => {
     const icon = L.divIcon({
       className: 'pulse-intel',
       iconSize: [10, 10],
@@ -154,6 +218,15 @@
     
     marker.bindPopup(popupContent);
     markers[item.cve] = marker;
+
+    // Draw arcs from random hotspots to the top 20 vulnerabilities
+    if (index < 20) {
+        const hotspot = hotspots[Math.floor(Math.random() * hotspots.length)];
+        // Random delayed start for nice effect
+        setTimeout(() => {
+            drawArc([hotspot.lat, hotspot.lon], [item.lat, item.lon]);
+        }, index * 200);
+    }
   });
 
   function focusMarker(cve) {
