@@ -1,3 +1,5 @@
+import logging
+
 import requests
 import yaml
 import re
@@ -18,6 +20,24 @@ from .verification import (
     make_anchor, looks_like_login_page, looks_like_meaningful_data,
     build_finding, boost_confidence, filter_by_confidence,
 )
+
+logger = logging.getLogger(__name__)
+
+# Live event bus (powers the real-time threat map)
+try:
+    from .live_events import (
+        publish_scan_started, publish_finding,
+        publish_waf_detected, publish_recon,
+        publish_scan_progress, publish_scan_completed,
+    )
+except Exception:  # pragma: no cover
+    # Tolerant import — never let the bus crash the scanner
+    def publish_scan_started(*a, **kw): pass
+    def publish_finding(*a, **kw): pass
+    def publish_waf_detected(*a, **kw): pass
+    def publish_recon(*a, **kw): pass
+    def publish_scan_progress(*a, **kw): pass
+    def publish_scan_completed(*a, **kw): pass
 
 # Global Thread-Safe TCP Connection Pool
 GLOBAL_SESSION = requests.Session()
@@ -111,7 +131,7 @@ class APIScanner:
                 self.report["status"] = "Spec Parsed"
                 return True
         except Exception as e:
-            print(f"[-] Error parsing spec: {e}")
+            logger.warning("Error parsing spec: %s", e)
         # No spec / failed parse — that's OK, we still do host-level checks
         self.report["status"] = "No Spec"
         return False
@@ -119,13 +139,29 @@ class APIScanner:
     def check_https(self):
         if not self.target_base_url: return
         if urlparse(self.target_base_url).scheme != 'https':
-            self.report["vulnerabilities"].append({"name": "Unencrypted Transport", "severity": "High", "description": "API is available via HTTP. [Violates GDPR Art. 32 / PCI-DSS 4.1]", "cvss": 5.9, "owasp": "API8:2023 Security Misconfiguration"})
+            self.report["vulnerabilities"].append({
+                "name": "Unencrypted Transport", 
+                "severity": "High", 
+                "description": "API is available via HTTP. [Violates GDPR Art. 32 / PCI-DSS 4.1]", 
+                "cvss": 5.9, 
+                "owasp": "API8:2023 Security Misconfiguration",
+                "confidence": Confidence.HIGH,
+                "path": "/"
+            })
     
     def check_auth_definitions(self):
         if not self.api_spec: return
         sec = self.api_spec.get('components', {}).get('securitySchemes', {}) or self.api_spec.get('securityDefinitions', {})
         if not sec:
-            self.report["vulnerabilities"].append({"name": "Missing Auth Definitions", "severity": "Medium", "description": "No global security schemes found.", "cvss": 5.3, "owasp": "API2:2023 Broken Authentication"})
+            self.report["vulnerabilities"].append({
+                "name": "Missing Auth Definitions", 
+                "severity": "Medium", 
+                "description": "No global security schemes found in API spec.", 
+                "cvss": 5.3, 
+                "owasp": "API2:2023 Broken Authentication",
+                "confidence": Confidence.HIGH,
+                "path": "/api-spec"
+            })
 
     def check_security_headers(self):
         if not self.target_base_url: return
@@ -133,7 +169,15 @@ class APIScanner:
             headers = GLOBAL_SESSION.get(self.target_base_url, timeout=5).headers
             missing = [h for h in ["X-Content-Type-Options", "X-Frame-Options", "Content-Security-Policy"] if h not in headers]
             if missing:
-                self.report["vulnerabilities"].append({"name": "Missing Security Headers", "severity": "Low", "description": f"Missing headers: {', '.join(missing)}", "cvss": 3.1, "owasp": "API8:2023 Security Misconfiguration"})
+                self.report["vulnerabilities"].append({
+                    "name": "Missing Security Headers", 
+                    "severity": "Low", 
+                    "description": f"Missing headers: {', '.join(missing)}", 
+                    "cvss": 3.1, 
+                    "owasp": "API8:2023 Security Misconfiguration",
+                    "confidence": Confidence.HIGH,
+                    "path": "/"
+                })
         except Exception: pass
 
     def parse_endpoints(self):
@@ -175,7 +219,7 @@ def fetch_swagger_from_url(url):
         response.raise_for_status()
         return response.text
     except Exception as e:
-        print(f"Error fetching swagger: {e}")
+        logger.warning("Error fetching swagger: %s", e)
         return None
 
 def _build_url(base_url, path_str):
@@ -310,6 +354,7 @@ def check_broken_authentication(method, path, base_url, auth_headers=None, logge
             cvss=8.8, owasp="API2:2023 Broken Authentication",
             confidence=confidence,
             evidence=evidence,
+            path=path
         )
     except Exception:
         pass
@@ -341,13 +386,29 @@ def check_bola_vulnerability(method, path, base_url, auth_headers):
                     res1_repeat = GLOBAL_SESSION.request(method, url1, headers=auth_headers, timeout=3)
                     j1_repeat = remove_dynamic_keys(res1_repeat.json())
                     if j1 == j1_repeat:
-                        return {"name": "BOLA / IDOR", "severity": "High", "description": f"Endpoint {path} allows accessing multiple separate object IDs successfully under the same token. [Violates GDPR Art. 32]", "cvss": 8.5, "owasp": "API1:2023 Broken Object Level Authorization"}
+                        return build_finding(
+                            name="BOLA / IDOR", 
+                            severity="High", 
+                            description=f"Endpoint {path} allows accessing multiple separate object IDs successfully under the same token. [Violates GDPR Art. 32]", 
+                            cvss=8.5, 
+                            owasp="API1:2023 Broken Object Level Authorization",
+                            confidence=Confidence.HIGH,
+                            path=path
+                        )
             except Exception:
                 # Fallback for non-JSON APIs
                 if res1.content != res2.content:
                     res1_repeat = GLOBAL_SESSION.request(method, url1, headers=auth_headers, timeout=3)
                     if res1.content == res1_repeat.content:
-                        return {"name": "BOLA / IDOR (Raw)", "severity": "High", "description": f"Endpoint {path} allows accessing multiple separate object IDs successfully under the same token. [Violates GDPR Art. 32]", "cvss": 8.5, "owasp": "API1:2023 Broken Object Level Authorization"}
+                        return build_finding(
+                            name="BOLA / IDOR (Raw)", 
+                            severity="High", 
+                            description=f"Endpoint {path} allows accessing multiple separate object IDs successfully under the same token. [Violates GDPR Art. 32]", 
+                            cvss=8.5, 
+                            owasp="API1:2023 Broken Object Level Authorization",
+                            confidence=Confidence.HIGH,
+                            path=path
+                        )
     except Exception:
         pass
     return None
@@ -375,13 +436,15 @@ def check_cross_user_bola(method, path, base_url, primary_headers, secondary_hea
             j_b = remove_dynamic_keys(res_b.json()) if 'json' in res_b.headers.get('Content-Type','') else res_b.text
             
             if j_a == j_b:
-                return {
-                    "name": "Cross-User BOLA (Verified)", 
-                    "severity": "Critical", 
-                    "description": f"Multi-Tenant Matrix confirmed that User B can access User A's private resource at {path} (ID: {param_a}). Response was structurally identical. [Violates API1:2023]", 
-                    "cvss": 9.3, 
-                    "owasp": "API1:2023 Broken Object Level Authorization"
-                }
+                return build_finding(
+                    name="Cross-User BOLA (Verified)", 
+                    severity="Critical", 
+                    description=f"Multi-Tenant Matrix confirmed that User B can access User A's private resource at {path} (ID: {param_a}). Response was structurally identical. [Violates API1:2023]", 
+                    cvss=9.3, 
+                    owasp="API1:2023 Broken Object Level Authorization",
+                    confidence=Confidence.DEFINITIVE,
+                    path=path
+                )
     except Exception: pass
     return None
 
@@ -414,6 +477,21 @@ def check_injection(method, path, base_url, auth_headers, oast_url=None, tech_st
 
     if oast_url:
         payloads["CmdInj"].extend([f"curl {oast_url}", f"wget {oast_url}", f"ping -c 1 {oast_url}"])
+
+    # If a WAF was fingerprinted earlier, expand each payload into its
+    # WAF-specific evasion variants. Adaptive evasion is the single biggest
+    # win against modern targets.
+    waf_name = (tech_stack or {}).get("waf") if isinstance(tech_stack, dict) else None
+    if waf_name:
+        try:
+            from .waf import encode_payload as _enc
+            for k, lst in list(payloads.items()):
+                expanded = []
+                for p in lst:
+                    expanded.extend(_enc(p, waf_name) if isinstance(p, str) else [p])
+                payloads[k] = expanded
+        except Exception:
+            pass
 
     flat_payloads = [(inj_type, p) for inj_type, p_list in payloads.items() for p in p_list]
 
@@ -471,6 +549,7 @@ def check_injection(method, path, base_url, auth_headers, oast_url=None, tech_st
                     cvss=9.8, owasp="API8:2023 Security Misconfiguration",
                     confidence=Confidence.HIGH,
                     evidence={"payload": p, "db_family": db_family, "status": res.status_code, "anchor": anchor},
+                    path=path
                 )
 
             # 2. Auth bypass via login — needs ACTUAL token in response
@@ -488,6 +567,7 @@ def check_injection(method, path, base_url, auth_headers, oast_url=None, tech_st
                         cvss=9.8, owasp="API2:2023 Broken Authentication",
                         confidence=Confidence.HIGH,
                         evidence={"payload": p, "anchor": anchor},
+                        path=path
                     )
 
             # 3. Anchored Reflected XSS: payload AND its anchor both reflected,
@@ -502,6 +582,7 @@ def check_injection(method, path, base_url, auth_headers, oast_url=None, tech_st
                             cvss=6.1, owasp="API8:2023 Security Misconfiguration",
                             confidence=Confidence.HIGH,
                             evidence={"payload": p, "anchor": anchor},
+                            path=path
                         )
 
             # 4. OS Command Injection — must see the actual id/passwd output
@@ -514,6 +595,7 @@ def check_injection(method, path, base_url, auth_headers, oast_url=None, tech_st
                         cvss=10.0, owasp="API8:2023 Security Misconfiguration",
                         confidence=Confidence.DEFINITIVE,
                         evidence={"payload": p, "anchor": anchor},
+                        path=path
                     )
 
             # 5. Statistical timing for blind injection — multi-sample
@@ -527,6 +609,7 @@ def check_injection(method, path, base_url, auth_headers, oast_url=None, tech_st
                         cvss=9.8, owasp="API8:2023 Security Misconfiguration",
                         confidence=Confidence.HIGH,
                         evidence={"payload": p, "elapsed": elapsed, "baseline_samples": baseline_latencies},
+                        path=path
                     )
 
         except requests.exceptions.ReadTimeout:
@@ -546,6 +629,7 @@ def check_injection(method, path, base_url, auth_headers, oast_url=None, tech_st
                         cvss=9.8, owasp="API8:2023 Security Misconfiguration",
                         confidence=Confidence.MODERATE,
                         evidence={"payload": p},
+                        path=path
                     )
             return "TIMEOUT"
         except Exception:
@@ -618,6 +702,7 @@ def check_ssrf(method, path, base_url, auth_headers, oast_url=None):
                     cvss=9.5, owasp="API10:2023 Unsafe Consumption of APIs",
                     confidence=Confidence.HIGH,
                     evidence={"payload": p, "matched_signature": next((s for s in METADATA_SIGNATURES if s.lower() in body_l), None)},
+                    path=path
                 )
         except Exception:
             pass
@@ -690,6 +775,7 @@ def check_rate_limit(method, path, base_url, auth_headers):
             cvss=5.3, owasp="API4:2023 Unrestricted Resource Consumption",
             confidence=Confidence.HIGH,
             evidence={"burst_size": N, "ok_count": ok_count, "preflight_status": preflight.status_code},
+            path=path
         )
     except Exception:
         pass
@@ -742,6 +828,7 @@ def check_sensitive_data(method, path, base_url, auth_headers):
                 cvss=7.5, owasp="API3:2023 Broken Object Property Level Authorization",
                 confidence=Confidence.HIGH if any(c == "Credit Card" for c, _ in real_findings) else Confidence.MODERATE,
                 evidence={"categories": [c for c, _ in real_findings]},
+                path=path
             )
     except Exception:
         pass
@@ -789,6 +876,7 @@ def check_xxe(method, path, base_url, auth_headers, oast_url=None):
                     cvss=9.8, owasp="API8:2023 Security Misconfiguration",
                     confidence=Confidence.DEFINITIVE,
                     evidence={"matched": "/etc/passwd shape"},
+                    path=path
                 )
         except Exception:
             pass
@@ -1122,6 +1210,16 @@ def find_hidden_api_endpoints(base_url, auth_headers=None, baseline=None, tech_s
                         found_endpoints.append(f"GET {ap}")
                         found_endpoints.append(f"POST {ap}")
                         
+                # 2.2.5 Service-Worker analysis (PWAs ship the entire route map there)
+                # The sw.js file is registered separately and contains a precache
+                # list of every route the PWA knows about. Huge information leak.
+                if 'sw' in s_url.lower() or 'service-worker' in s_url.lower():
+                    sw_paths = set(re.findall(r'["\'](/api/[a-zA-Z0-9_\-/\.]+)["\']+', s_res.text))
+                    sw_paths |= set(re.findall(r'["\'](/v[0-9]+(?:\.[0-9]+)?/[a-zA-Z0-9_\-/\.]+)["\']+', s_res.text))
+                    for sp in sw_paths:
+                        if f"GET {sp}" not in found_endpoints:
+                            found_endpoints.append(f"GET {sp}")
+
                 # 2.2 Source-Map Decompilation (Deep Recon)
                 map_url = f"{s_url}.map"
                 try:
@@ -1137,8 +1235,82 @@ def find_hidden_api_endpoints(base_url, auth_headers=None, baseline=None, tech_s
             except Exception: pass
     except Exception: pass
 
-    # 2.5 OSINT Shadow API Discovery
+    # 2.5 OSINT Shadow API Discovery (Wayback Machine + Certificate Transparency)
     osint_paths = run_osint_recon(clean_base, logger)
+
+    # 2.6 Certificate-Transparency Subdomain Mining (crt.sh)
+    # Real-world attackers always run this — it surfaces forgotten staging,
+    # dev, legacy and internal subdomains that share the apex SSL certificate.
+    try:
+        from .discovery import fetch_crtsh_subdomains
+        ct_subs = fetch_crtsh_subdomains(clean_base, max_results=30)
+        if ct_subs and logger:
+            logger(f"  [+] Cert-Transparency Engine: {len(ct_subs)} historical subdomain(s) found via crt.sh.")
+        if ct_subs:
+            try:
+                publish_recon(clean_base, kind="crt.sh", count=len(ct_subs))
+            except Exception:
+                pass
+        discovered_subs = []
+        for sub in ct_subs[:15]:  # keep the cost bounded
+            if sub and sub not in clean_base:
+                discovered_subs.append(sub)
+        
+        if discovered_subs:
+            sub_list = ", ".join([f"`{s}`" for s in discovered_subs])
+            found_vulns.append({
+                "path": "/",
+                "name": "Shadow Subdomain Discovery (Cert-Transparency)",
+                "severity": "Medium",
+                "description": (
+                    f"Public certificate-transparency logs reveal {len(discovered_subs)} historical subdomains "
+                    f"sharing the same SSL apex as `{clean_base}`: {sub_list}. "
+                    f"These are commonly forgotten staging, dev, or legacy services that increase the attack surface. "
+                    f"[Violates API9:2023 Improper Inventory Management]"
+                ),
+                "cvss": 4.0,
+                "owasp": "API9:2023 Improper Inventory Management",
+                "confidence": Confidence.HIGH,
+                "evidence": {"source": "crt.sh", "subdomains": discovered_subs},
+            })
+    except Exception as _ct_err:
+        if logger: logger(f"  [-] Cert-Transparency Engine failed: {_ct_err}")
+
+    # 2.7 GitHub Code-Search Recon — find leaked endpoints in public repos
+    try:
+        from .github_recon import github_endpoint_leaks
+        gh = github_endpoint_leaks(clean_base, max_results=20)
+        if gh.get("available") and gh.get("leaks"):
+            if logger:
+                logger(f"  [+] GitHub Recon: {len(gh['leaks'])} endpoint leak(s) in public repos.")
+            try:
+                publish_recon(clean_base, kind="github", count=len(gh["leaks"]))
+            except Exception:
+                pass
+            for leak in gh["leaks"][:8]:
+                found_vulns.append({
+                    "path": leak["url"],
+                    "name": "Endpoint Leak in Public GitHub Repo",
+                    "severity": "Medium",
+                    "description": (
+                        f"GitHub code search surfaced a reference to `{leak['url']}` in "
+                        f"`{leak['repo']}/{leak['path']}`. Public-repo references to internal "
+                        f"endpoints are how attackers find shadow APIs. [Violates API9:2023]"
+                    ),
+                    "cvss": 5.0,
+                    "owasp": "API9:2023 Improper Inventory Management",
+                    "confidence": 85,
+                    "evidence": {"source": "github_code_search", **leak},
+                })
+            # Merge discovered endpoints into the recon endpoint pool
+            for ep in gh.get("endpoints", []):
+                if ep and ep not in found_endpoints:
+                    found_endpoints.append(ep)
+        elif gh.get("reason") == "no_token":
+            if logger: logger("  [*] GitHub Recon: skipped (set GITHUB_TOKEN env var to enable).")
+    except Exception as _gh_err:
+        if logger: logger(f"  [-] GitHub Recon failed: {_gh_err}")
+
 
     # 3. Enhanced API Fuzzing Dictionary (Massive Enterprise Wordlist)
     fuzz_paths = [
@@ -1152,8 +1324,22 @@ def find_hidden_api_endpoints(base_url, auth_headers=None, baseline=None, tech_s
         
         # OpenID & Configs
         '/.well-known/openid-configuration', '/.well-known/jwks.json', '/realms/master/.well-known/openid-configuration',
+        # Framework-specific OpenAPI / Swagger exposure (real-world hit-rate is high)
         '/swagger.json', '/api-docs', '/v2/api-docs', '/v3/api-docs', '/openapi.json', '/docs', '/api/docs',
-        '/swagger-ui.html', '/config', '/api/config', '/env', '/.env', '/actuator/env',
+        '/swagger-ui.html', '/swagger-ui/index.html', '/swagger', '/swagger-resources',
+        '/api/swagger.json', '/api/swagger', '/api/openapi.json', '/api/openapi.yaml', '/api/swagger.yaml',
+        '/api/docs-json', '/api/docs/json', '/docs.json', '/docs/openapi.json',
+        '/v1/api-docs', '/v3/api-docs/swagger-config',  # Spring Boot
+        '/__schema', '/q/openapi', '/q/swagger-ui',     # Quarkus
+        '/openapi/v3/api-docs', '/api/v1/swagger.json',
+        '/specs/api.yaml', '/openapi.yaml',
+        '/config', '/api/config', '/env', '/.env', '/.env.local', '/.env.production',
+        '/actuator/env', '/actuator/configprops', '/actuator/mappings',
+        # Backup-file hunting — devs leave these everywhere
+        '/.env.bak', '/config.json.bak', '/web.config.bak', '/database.yml',
+        '/backup.tar.gz', '/dump.sql.gz', '/site-backup.zip',
+        # Service workers reveal route maps in PWAs
+        '/sw.js', '/service-worker.js', '/serviceworker.js', '/pwa-sw.js',
         
         # Admin & Dev
         '/admin', '/api/admin', '/admin/login', '/admin/users', '/admin/dashboard', '/api/v1/admin',
@@ -1285,16 +1471,88 @@ def find_hidden_api_endpoints(base_url, auth_headers=None, baseline=None, tech_s
         futures = [SUB_TASK_EXECUTOR.submit(test_fuzz_path, p) for p in to_fuzz]
         concurrent.futures.wait(futures)
         
-    # GraphQL Introspection Check
+    # ------------------------------------------------------------------
+    # GraphQL Security Suite (introspection, field-suggestion, alias batching, depth)
+    # ------------------------------------------------------------------
     graphql_paths = [p for p in found_endpoints if 'graphql' in p.lower()]
     for gp in graphql_paths:
         try:
-            url = f"{clean_base}{gp.split(' ')[1]}"
-            introspection_query = {"query": "{ __schema { types { name fields { name } } } }"}
-            res = GLOBAL_SESSION.post(url, json=introspection_query, timeout=4)
-            if res.status_code == 200 and 'data' in res.text and '__schema' in res.text:
-                found_vulns.append({"name": "GraphQL Introspection Enabled", "severity": "High", "description": f"Endpoint {gp.split(' ')[1]} allows unauthenticated schema introspection, leaking the entire database architecture. [Violates API9:2023]", "cvss": 7.3, "owasp": "API9:2023 Improper Inventory Management"})
-        except Exception: pass
+            gql_path = gp.split(' ')[1] if ' ' in gp else gp
+            url = f"{clean_base}{gql_path}"
+
+            # 1. Introspection enabled (schema disclosure)
+            try:
+                introspect = {"query": "{ __schema { types { name fields { name } } } }"}
+                res = GLOBAL_SESSION.post(url, json=introspect, timeout=5)
+                if res.status_code == 200 and '"__schema"' in res.text and '"types"' in res.text:
+                    found_vulns.append({
+                        "path": gql_path,
+                        "name": "GraphQL Introspection Enabled",
+                        "severity": "High",
+                        "description": f"Endpoint {gql_path} returns the full GraphQL schema in response to an unauthenticated introspection query, leaking every type, field, and mutation. [Violates API9:2023]",
+                        "cvss": 7.3,
+                        "owasp": "API9:2023 Improper Inventory Management",
+                        "confidence": 95,
+                        "evidence": {"engine": "graphql", "check": "introspection"},
+                    })
+            except Exception:
+                pass
+
+            # 2. Field-suggestion disclosure ("Did you mean ...?")
+            try:
+                probe = {"query": "{ secretFieldsDoNotExist }"}
+                res = GLOBAL_SESSION.post(url, json=probe, timeout=4)
+                if res.status_code in (200, 400) and 'did you mean' in res.text.lower():
+                    found_vulns.append({
+                        "path": gql_path,
+                        "name": "GraphQL Field-Suggestion Disclosure",
+                        "severity": "Medium",
+                        "description": f"Endpoint {gql_path} returns 'Did you mean…' hints when an unknown field is requested. Leaks names of internal/private fields even with introspection disabled. [Violates API9:2023]",
+                        "cvss": 5.3,
+                        "owasp": "API9:2023 Improper Inventory Management",
+                        "confidence": 90,
+                        "evidence": {"engine": "graphql", "check": "field_suggestion"},
+                    })
+            except Exception:
+                pass
+
+            # 3. Alias batching (rate-limit bypass amplifier)
+            try:
+                aliases = " ".join(f"a{i}: __typename" for i in range(50))
+                res = GLOBAL_SESSION.post(url, json={"query": "{" + aliases + "}"}, timeout=6)
+                if res.status_code == 200 and '"a0"' in res.text and '"a49"' in res.text:
+                    found_vulns.append({
+                        "path": gql_path,
+                        "name": "GraphQL Alias Batching (Rate-Limit Bypass)",
+                        "severity": "Medium",
+                        "description": f"Endpoint {gql_path} processed 50 aliased queries in a single HTTP request. Attackers use alias batching to bypass HTTP-level rate limiting. [Violates API4:2023]",
+                        "cvss": 6.5,
+                        "owasp": "API4:2023 Unrestricted Resource Consumption",
+                        "confidence": 90,
+                        "evidence": {"engine": "graphql", "check": "alias_batching", "batch_size": 50},
+                    })
+            except Exception:
+                pass
+
+            # 4. Missing query depth limit (DoS amplifier)
+            try:
+                depth = "user { user { user { user { user { id } } } } }"
+                res = GLOBAL_SESSION.post(url, json={"query": "{ " + depth + " }"}, timeout=5)
+                if res.status_code in (200, 500) and 'depth' not in res.text.lower() and 'complexity' not in res.text.lower():
+                    found_vulns.append({
+                        "path": gql_path,
+                        "name": "GraphQL Missing Query Depth Limit",
+                        "severity": "Medium",
+                        "description": f"Endpoint {gql_path} accepted a 6-level deeply-nested query with no depth/complexity limit. Attackers can craft exponentially expensive queries. [Violates API4:2023]",
+                        "cvss": 6.5,
+                        "owasp": "API4:2023 Unrestricted Resource Consumption",
+                        "confidence": 80,
+                        "evidence": {"engine": "graphql", "check": "depth_limit", "depth_tested": 6},
+                    })
+            except Exception:
+                pass
+        except Exception as _gql_err:
+            if logger: logger(f"  [-] GraphQL probe error on {gp}: {_gql_err}")
         
     if found_endpoints:
         log(f"     [+] Recon Engine discovered {len(set(found_endpoints))} potential endpoints dynamically.")
@@ -1534,6 +1792,14 @@ def run_verification_round(report, base_url, auth_headers, threshold, logger=Non
     # Sort: highest confidence + severity first
     sev_rank = {"Critical": 4, "High": 3, "Medium": 2, "Low": 1}
     surviving.sort(key=lambda v: (sev_rank.get(v.get("severity", "Low"), 0), v.get("confidence", 0)), reverse=True)
+    # Stream confirmed findings to the live threat-map bus so any
+    # connected dashboard sees each one in real time.
+    for _f in surviving:
+        try:
+            publish_finding(base_url, _f)
+        except Exception:
+            pass
+
     # Decorate every finding with its MITRE ATT&CK technique mapping for
     # SIEM / heat-map consumption. Done after sorting so the report is
     # deterministic.
@@ -1551,10 +1817,19 @@ def run_verification_round(report, base_url, auth_headers, threshold, logger=Non
 # MASTER SCAN FUNCTION (UPDATED)
 # ==============================================================================
 def start_scan(spec_content, base_url, auth_headers, scan_options=None, logger=None, report_id=None, secondary_auth_headers=None):
+    _mod_logger = logging.getLogger("scanner.scan")
     def log(msg):
         with scan_lock:
             print(msg)
-            if logger: logger(msg)
+            try:
+                _mod_logger.info(str(msg))
+            except Exception:
+                pass
+            if logger:
+                try:
+                    logger(msg)
+                except Exception:
+                    pass
 
     if scan_options is None:
         scan_options = {
@@ -1565,6 +1840,7 @@ def start_scan(spec_content, base_url, auth_headers, scan_options=None, logger=N
         }
 
     log(f"[*] Initializing scan for: {base_url}")
+    publish_scan_started(base_url, report_id=report_id, profile=(scan_options or {}).get("profile", "standard"))
     
     passive_scanner = APIScanner(spec_content=spec_content, target_base_url=base_url)
     report = passive_scanner.run_passive_scan()
@@ -1632,10 +1908,38 @@ def start_scan(spec_content, base_url, auth_headers, scan_options=None, logger=N
     # --- Always-on calibration so endpoint checks (e.g. injection) have what they need ---
     # Pro Optimization: Tech-Stack Fingerprinting (used by injection payload filtering)
     tech_stack = detect_tech_stack(base_url, logger)
+    # Make sure the WAF name (set a few lines below) is also passed into the
+    # injection check so payload encoding adapts. We initialise the key here
+    # and overwrite it after fingerprinting completes.
+    tech_stack["waf"] = None
 
     # Calibrate Zero-False-Positive Baseline (used by WAF bypass / shadow API recon)
     baseline = calibrate_baseline(base_url, auth_headers)
     log(f"[*] Firewall Baseline Captured: {baseline['status']} ({baseline['length']} bytes)")
+
+    # WAF Fingerprinting — identify the firewall so we can adapt payload encoding
+    waf_detected = None
+    try:
+        from .waf import fingerprint_waf, waf_finding
+        waf_detected = fingerprint_waf(base_url)
+        if waf_detected:
+            log(f"[*] WAF Detected: {waf_detected.name} ({waf_detected.vendor}) — confidence {waf_detected.confidence}%")
+            log(f"    Evidence: {', '.join(waf_detected.evidence[:2])}")
+            log(f"    Adaptive payload encoding will target {waf_detected.name} weak points.")
+            report["vulnerabilities"].append(waf_finding(waf_detected, base_url))
+            # Stash on the report for later modules
+            report["waf_detected"] = {
+                "name": waf_detected.name,
+                "vendor": waf_detected.vendor,
+                "confidence": waf_detected.confidence,
+                "evidence": waf_detected.evidence,
+            }
+            tech_stack["waf"] = waf_detected.name
+            publish_waf_detected(base_url, waf_detected.name, waf_detected.vendor, report_id=report_id)
+        else:
+            log("[*] WAF Fingerprint: no known WAF detected (or transparent proxy).")
+    except Exception as _waf_err:
+        log(f"[-] WAF fingerprint error (continuing): {_waf_err}")
 
     # --- Run Global Checks ---
     if scan_options.get('debug'):
@@ -1683,6 +1987,32 @@ def start_scan(spec_content, base_url, auth_headers, scan_options=None, logger=N
         if vuln and vuln not in report["vulnerabilities"]:
             report["vulnerabilities"].append(vuln)
             log(f"     [!] Found: Weak JWT Config")
+
+        # Active JWT attack suite: alg=none, RS256→HS256 confusion, weak-secret
+        # dictionary attack. Only runs when the user explicitly enabled
+        # `jwt_attacks` in scan options (or the deep profile is selected),
+        # because these attacks actually forge tokens against the target.
+        if scan_options.get('jwt_attacks', False):
+            try:
+                from .jwt_attacks import run_jwt_attacks
+                # Use a /me-style probe path the scanner has already seen, or default
+                probe_path = next(
+                    (ep.split(" ", 1)[1] for ep in endpoints if "users/me" in ep or "/me" in ep),
+                    "/api/users/me",
+                )
+                jwt_findings = run_jwt_attacks(
+                    auth_headers.get('Authorization'),
+                    base_url,
+                    probe_path,
+                    extra_headers={k: v for k, v in auth_headers.items() if k != "Authorization"},
+                    logger_fn=logger,
+                )
+                for jf in jwt_findings:
+                    if jf not in report["vulnerabilities"]:
+                        report["vulnerabilities"].append(jf)
+                        log(f"     [!] Found: {jf['name']}")
+            except Exception as e:
+                log(f"[-] JWT attack suite failed: {e}")
     
     # --- Turbo-Charged Concurrency Engine ---
     if len(endpoints) > 0:
@@ -1849,13 +2179,27 @@ def start_scan(spec_content, base_url, auth_headers, scan_options=None, logger=N
     # --- Verification Round (zero-FP gate) ---
     confidence_threshold = int((scan_options or {}).get('confidence_threshold', CONFIDENCE_THRESHOLD_DEFAULT))
     # Also tag any legacy OAST finding so it survives the threshold filter
+    # ensure every finding has a confidence score and a path
     for v in report.get("vulnerabilities", []):
         if "confidence" not in v:
-            v["confidence"] = Confidence.DEFINITIVE if v.get("name", "").startswith("Out-of-Band") else Confidence.LOW
+            # Deterministic host-level findings get HIGH confidence
+            if v.get("name") in ["Unencrypted Transport", "Missing Security Headers", "Missing Auth Definitions"]:
+                v["confidence"] = Confidence.HIGH
+            else:
+                v["confidence"] = Confidence.DEFINITIVE if v.get("name", "").startswith("Out-of-Band") else Confidence.LOW
+        
+        if "path" not in v:
+            v["path"] = "/" # Default to root if path is missing
     report = run_verification_round(report, base_url, auth_headers, confidence_threshold, logger=logger)
 
     report["endpoints"] = list(set(endpoints))
     report["findings_count"] = len(report.get("vulnerabilities", []))
+    try:
+        publish_scan_completed(base_url, report_id=report_id,
+                               findings_count=report["findings_count"],
+                               status=report.get("status", "Completed"))
+    except Exception:
+        pass
     if report["findings_count"] == 0:
         log("[+] Scan Completed: 0 confirmed findings (target may be well-defended or has no API surface).")
     else:
