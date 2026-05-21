@@ -1177,18 +1177,25 @@ def threat_intel_view(request):
     vendor_locations = {
         "Microsoft": [47.67, -122.12], # Redmond, WA
         "Apple": [37.33, -122.03],    # Cupertino, CA
-        "Google": [37.42, -122.08],   # Mountain View, CA
+        "Google": [37.41, -122.08],   # Mountain View, CA
         "Cisco": [37.41, -121.92],    # San Jose, CA
         "Adobe": [37.33, -121.89],    # San Jose, CA
         "Oracle": [37.53, -122.26],   # Redwood City, CA
-        "Apache": [34.05, -118.24],   # LA (Generic)
+        "Apache": [39.73, -104.99],   # Denver (Generic)
         "Linux": [45.52, -122.67],    # Portland, OR
         "Citrix": [26.12, -80.14],    # Fort Lauderdale, FL
         "Fortinet": [37.35, -121.95], # Santa Clara, CA
         "VMware": [37.40, -122.14],   # Palo Alto, CA
-        "Atlassian": [-33.86, 151.20], # Sydney, Australia
+        "Atlassian": [-33.86, 151.20], # Sydney
         "SAP": [49.29, 8.64],         # Walldorf, Germany
         "IBM": [41.12, -73.71],       # Armonk, NY
+        "Juniper": [37.35, -121.95],
+        "F5": [47.60, -122.33],
+        "Qualcomm": [32.71, -117.16],
+        "Samsung": [37.56, 126.97],
+        "Intel": [37.35, -121.95],
+        "OpenSSL": [51.50, -0.12],
+        "Jenkins": [37.77, -122.41],
     }
 
     import random
@@ -1197,11 +1204,19 @@ def threat_intel_view(request):
         loc = vendor_locations.get(vendor)
         
         if not loc:
-            # Randomize a bit to make the map look global if vendor location is unknown
-            loc = [random.uniform(-40, 60), random.uniform(-120, 140)]
+            # Fallback: Instead of pure random global, use "Landmass Zones"
+            # to avoid the middle of the Pacific/Atlantic
+            zones = [
+                [35, 50, -120, -75], # US
+                [45, 55, 0, 20],     # Europe
+                [20, 40, 100, 130],  # East Asia
+                [15, 30, 70, 90],    # India
+            ]
+            z = random.choice(zones)
+            loc = [random.uniform(z[0], z[1]), random.uniform(z[2], z[3])]
         else:
-            # Add small jitter to separate multiple vulnerabilities for same vendor
-            loc = [loc[0] + random.uniform(-0.5, 0.5), loc[1] + random.uniform(-0.5, 0.5)]
+            # Still add jitter to separate same-vendor dots
+            loc = [loc[0] + random.uniform(-0.8, 0.8), loc[1] + random.uniform(-0.8, 0.8)]
             
         intel_markers.append({
             "cve": v.get('cveID'),
