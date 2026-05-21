@@ -81,8 +81,44 @@
     100% { box-shadow: 0 0 0 0 rgba(248, 81, 73, 0); }
   }
 
-  .popup-intel { color: var(--text-main); }
-  .popup-intel strong { color: var(--accent); }
+  /* Leaflet popup themed to match the cyberpunk dashboard */
+  .leaflet-popup-content-wrapper,
+  .leaflet-popup-tip {
+    background: var(--card-bg) !important;
+    color: var(--text-main) !important;
+    border: 1px solid var(--card-border) !important;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.45) !important;
+  }
+  .leaflet-popup-content-wrapper { border-radius: 6px !important; padding: 4px !important; }
+  .leaflet-popup-content { margin: 10px 12px !important; min-width: 220px; }
+  .leaflet-popup-close-button { color: var(--text-muted) !important; font-size: 18px !important; }
+  .leaflet-popup-close-button:hover { color: var(--accent) !important; }
+  .leaflet-popup-tip-container svg path { fill: var(--card-bg) !important; }
+
+  .popup-intel { color: var(--text-main); font-size: 12px; line-height: 1.55; }
+  .popup-intel .cve-pill {
+    display: inline-block; padding: 2px 8px; border-radius: 4px;
+    background: rgba(248,81,73,0.15); color: #f85149;
+    border: 1px solid rgba(248,81,73,0.4);
+    font-family: 'Consolas', monospace; font-size: 12px; font-weight: 700;
+  }
+  .popup-intel .vendor-line {
+    margin-top: 6px; font-size: 11px; color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .popup-intel .vuln-name {
+    margin-top: 8px; color: var(--text-main); font-weight: 500;
+  }
+  .popup-intel .footer-row {
+    margin-top: 10px; padding-top: 8px;
+    border-top: 1px solid var(--card-border);
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; color: var(--text-muted);
+  }
+  .popup-intel .footer-row a {
+    color: var(--accent); text-decoration: none; font-weight: 500;
+  }
+  .popup-intel .footer-row a:hover { text-decoration: underline; }
 
   /* Animated Arcs */
   .attack-arc {
@@ -110,9 +146,17 @@
   <div>
     <h1>🌍 Global Threat Intelligence</h1>
     <p>Real-time visual feed of vulnerabilities actively being exploited by threat actors worldwide (via CISA KEV).</p>
+    <p style="font-size: 12px; color: var(--text-muted); margin-top: 6px; max-width: 880px; line-height: 1.5;">
+      Markers indicate the <strong>headquarters of the vendor</strong> whose software is listed on the CISA
+      Known Exploited Vulnerabilities catalogue — they are NOT attack origins. Source updates daily;
+      local cache TTL is 24 hours.
+      <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener"
+         style="color: var(--accent); margin-left: 6px;">View official catalogue ↗</a>
+    </p>
   </div>
   <div class="header-actions">
     <div class="intel-badge">Total Tracked Exploits: <strong>{{ total_vulns }}</strong></div>
+    <div class="intel-badge" style="margin-top: 6px;">Last Update: <strong>{{ last_updated }}</strong></div>
   </div>
 </div>
 
@@ -207,12 +251,16 @@
 
     const marker = L.marker([item.lat, item.lon], { icon }).addTo(map);
     
+    const nvdLink = `https://nvd.nist.gov/vuln/detail/${item.cve}`;
     const popupContent = `
       <div class="popup-intel">
-        <strong>${item.cve}</strong><br>
-        <span style="font-size: 11px; opacity: 0.8">${item.vendor} - ${item.product}</span><br>
-        <p style="margin-top: 8px; font-size: 12px;">${item.name}</p>
-        <div style="font-size: 10px; color: #8b949e; margin-top: 5px;">Detected: ${item.date}</div>
+        <span class="cve-pill">${item.cve}</span>
+        <div class="vendor-line">${item.vendor || '—'} · ${item.product || '—'}</div>
+        <div class="vuln-name">${item.name || 'Unknown vulnerability'}</div>
+        <div class="footer-row">
+          <span>Added ${item.date || '—'}</span>
+          <a href="${nvdLink}" target="_blank" rel="noopener">NVD detail ↗</a>
+        </div>
       </div>
     `;
     

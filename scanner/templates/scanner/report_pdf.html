@@ -210,10 +210,25 @@
                         <strong>Compliance:</strong> {{ v.owasp }}
                     </div>
                     {% endif %}
-                    {% if v.repro_curl %}
+                    {% if v.repro_curl or v.verification_steps %}
                     <div style="background: #f6f8fa; border: 1px solid #d0d7de; padding: 15px; margin-top: 15px; border-radius: 6px;">
-                        <h5 style="margin: 0 0 5px 0; color: #1f2328; font-size: 0.85rem;">REPRODUCTION COMMAND (PoC)</h5>
-                        <code style="font-family: 'Consolas', monospace; font-size: 0.8rem; color: #0969da; word-break: break-all;">{{ v.repro_curl }}</code>
+                        {% if v.repro_curl %}
+                            <h5 style="margin: 0 0 5px 0; color: #1f2328; font-size: 0.85rem;">REPRODUCTION COMMAND (PoC)</h5>
+                            <code style="font-family: 'Consolas', monospace; font-size: 0.8rem; color: #0969da; word-break: break-all;">{{ v.repro_curl }}</code>
+                        {% else %}
+                            <h5 style="margin: 0 0 5px 0; color: #1f2328; font-size: 0.85rem;">VERIFICATION EVIDENCE (PoC)</h5>
+                        {% endif %}
+                        
+                        {% if v.verification_steps %}
+                            <div style="margin-top: 10px;">
+                                <h5 style="margin: 0 0 5px 0; color: #1f2328; font-size: 0.75rem;">VERIFICATION STEPS</h5>
+                                <ul style="margin: 0; padding-left: 20px; font-size: 0.8rem; color: #444;">
+                                    {% for step in v.verification_steps %}
+                                        <li>{{ step }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        {% endif %}
                     </div>
                     {% endif %}
                     {% if v.advice %}

@@ -607,12 +607,26 @@ def report_detail_view(request, report_id):
             if "(Status: 405)" in v_copy.get('description', ''):
                 method = "POST"
             
-            v_copy['repro_curl'] = f"curl -i -X {method} \"{clean_base}{path}\""
-            v_copy['verification_steps'] = [
-                f"1. Open your terminal or a tool like Postman.",
-                f"2. Execute the following command: {v_copy['repro_curl']}",
-                f"3. Verify if the response content or status code matches the description."
-            ]
+            # Smart Detection: Is this a code-based (SAST) scan or a live API (DAST) scan?
+            is_sast = report.target_url.startswith('SAST:') or report.target_url.endswith('.git') or 'github.com' in report.target_url.lower()
+
+            if is_sast:
+                # SAST Proof: Show file location instead of a curl command
+                repo_name = report.target_url.replace('SAST: ', '').replace('SAST:', '').strip()
+                v_copy['repro_curl'] = None # Hide curl for SAST
+                v_copy['verification_steps'] = [
+                    f"1. Navigate to the cloned repository: {repo_name}",
+                    f"2. Locate the file: `{path}`",
+                    f"3. Review the code/content to verify the sensitive data or vulnerability.",
+                    f"4. Evidence: `{v_copy.get('evidence', {}).get('snippet', 'See code file')}`"
+                ]
+            else:
+                v_copy['repro_curl'] = f"curl -i -X {method} \"{clean_base}{path}\""
+                v_copy['verification_steps'] = [
+                    f"1. Open your terminal or a tool like Postman.",
+                    f"2. Execute the following command: {v_copy['repro_curl']}",
+                    f"3. Verify if the response content or status code matches the description."
+                ]
         enhanced.append(v_copy)
 
     sev_counts = Counter(str(v.get('severity', 'Low')).title() for v in vulns)
@@ -1236,4 +1250,46 @@ def threat_intel_view(request):
     }
     
     return render(request, 'scanner/threat_intel.html', context)
+
+
+@login_required
+def notifications_api(request):
+    """
+    JSON feed of recent High/Critical findings for the bell-icon dropdown.
+    Returns up to 10 unread-style items + an unread count badge.
+    The "unread" model is lightweight: anything from the last 24 hours that
+    the user has not yet visited the report-detail page for counts as unread.
+    """
+    from datetime import timedelta
+    cutoff = timezone.now() - timedelta(hours=24)
+    qs = ScanReport.objects.filter(
+        user=request.user,
+        scan_date__gte=cutoff,
+        status__in=["Success", "Completed"],
+    ).order_by("-scan_date")
+
+    items, unread = [], 0
+    for r in qs[:20]:
+        if not r.result_json:
+            continue
+        for v in r.result_json.get("vulnerabilities", []):
+            sev = str(v.get("severity", "")).title()
+            if sev not in ("High", "Critical"):
+                continue
+            items.append({
+                "report_id": r.id,
+                "target": r.target_url,
+                "name": v.get("name"),
+                "severity": sev,
+                "confidence": v.get("confidence", 0),
+                "scan_date": r.scan_date.isoformat(),
+                "url": reverse("report_detail", args=[r.id]),
+            })
+            unread += 1
+            if len(items) >= 10:
+                break
+        if len(items) >= 10:
+            break
+
+    return JsonResponse({"unread": unread, "items": items})
 

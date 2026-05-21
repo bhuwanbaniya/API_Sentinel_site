@@ -99,8 +99,101 @@
                         <a href="{% url 'topology' %}" class="{% if request.resolver_match.url_name == 'topology' %}active{% endif %}">Topology</a>
                         <a href="{% url 'scan_history' %}" class="{% if request.resolver_match.url_name == 'scan_history' %}active{% endif %}">Vulnerabilities</a>
                     </div>
-                    <i class="fas fa-bell" title="No new notifications"></i>
-                    <a href="{% url 'settings' %}" style="color: inherit; text-decoration: none;"><i class="fas fa-cog"></i></a>
+                    {# ------ Notification bell (live dropdown) ------ #}
+                    <div class="notif-wrap" style="position: relative; display: inline-block;">
+                      <button id="notifBtn" type="button" aria-label="Notifications"
+                              style="background: none; border: none; color: inherit; cursor: pointer; padding: 6px; position: relative;">
+                        <i class="fas fa-bell"></i>
+                        <span id="notifBadge"
+                              style="display: none; position: absolute; top: -2px; right: -2px;
+                                     background: #f85149; color: #fff; font-size: 10px; font-weight: 700;
+                                     border-radius: 10px; padding: 1px 5px; line-height: 1.2;">0</span>
+                      </button>
+                      <div id="notifPanel"
+                           style="display: none; position: absolute; top: 30px; right: 0; width: 340px;
+                                  background: var(--card-bg); border: 1px solid var(--card-border);
+                                  border-radius: 6px; box-shadow: 0 6px 22px rgba(0,0,0,0.45);
+                                  z-index: 9999; max-height: 460px; overflow-y: auto;">
+                        <div style="padding: 10px 12px; border-bottom: 1px solid var(--card-border);
+                                    display: flex; justify-content: space-between; align-items: center;">
+                          <strong style="font-size: 13px; color: var(--text-main);">Recent High / Critical Findings</strong>
+                          <span id="notifMeta" style="font-size: 11px; color: var(--text-muted); font-family: 'Consolas', monospace;">…</span>
+                        </div>
+                        <div id="notifList">
+                          <div style="padding: 14px; color: var(--text-muted); font-size: 12px; text-align: center;">Loading…</div>
+                        </div>
+                      </div>
+                    </div>
+                    <a href="{% url 'settings' %}" title="Profile settings" style="color: inherit; text-decoration: none; padding: 6px;"><i class="fas fa-cog"></i></a>
+                    <script>
+                      (function () {
+                        const btn = document.getElementById('notifBtn');
+                        const panel = document.getElementById('notifPanel');
+                        const badge = document.getElementById('notifBadge');
+                        const list = document.getElementById('notifList');
+                        const meta = document.getElementById('notifMeta');
+                        if (!btn) return;
+
+                        function sevColor(s) {
+                          if (s === 'Critical') return '#f85149';
+                          if (s === 'High') return '#f0ad4e';
+                          if (s === 'Medium') return '#58a6ff';
+                          return '#8b949e';
+                        }
+
+                        function render(data) {
+                          const items = (data && data.items) || [];
+                          const unread = (data && data.unread) || 0;
+                          if (unread > 0) {
+                            badge.textContent = unread > 99 ? '99+' : String(unread);
+                            badge.style.display = 'inline-block';
+                          } else {
+                            badge.style.display = 'none';
+                          }
+                          if (!items.length) {
+                            list.innerHTML = '<div style="padding: 18px; color: var(--text-muted); font-size: 12px; text-align: center;">No new High or Critical findings in the last 24 hours. ✅</div>';
+                            meta.textContent = '0 unread';
+                            return;
+                          }
+                          meta.textContent = unread + ' unread';
+                          list.innerHTML = items.map(function (it) {
+                            const target = (it.target || '').replace(/^https?:\/\//, '').slice(0, 36);
+                            const when = (it.scan_date || '').slice(11, 16);  // HH:MM
+                            return (
+                              '<a href="' + it.url + '" style="display:block; text-decoration:none; color:inherit;' +
+                              ' padding: 10px 12px; border-bottom: 1px solid var(--card-border); border-left: 3px solid ' + sevColor(it.severity) + ';">' +
+                              '<div style="display:flex; justify-content:space-between; align-items:center;">' +
+                              '<span style="font-size:10.5px; text-transform:uppercase; font-family:Consolas,monospace; color:' + sevColor(it.severity) + '; font-weight:700;">' + it.severity + '</span>' +
+                              '<span style="font-size:10.5px; color:var(--text-muted); font-family:Consolas,monospace;">' + when + '</span>' +
+                              '</div>' +
+                              '<div style="font-size:12.5px; color:var(--text-main); margin-top:3px; font-weight:500;">' + (it.name || 'Unknown') + '</div>' +
+                              '<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">' + target + '</div>' +
+                              '</a>'
+                            );
+                          }).join('');
+                        }
+
+                        async function refresh() {
+                          try {
+                            const r = await fetch("{% url 'notifications_api' %}", { credentials: 'same-origin' });
+                            if (!r.ok) return;
+                            render(await r.json());
+                          } catch (e) { /* swallow network errors */ }
+                        }
+
+                        btn.addEventListener('click', function (e) {
+                          e.stopPropagation();
+                          panel.style.display = (panel.style.display === 'block') ? 'none' : 'block';
+                          if (panel.style.display === 'block') refresh();
+                        });
+                        document.addEventListener('click', function (e) {
+                          if (!panel.contains(e.target) && e.target !== btn) panel.style.display = 'none';
+                        });
+                        // First load + poll every 60s so the badge stays fresh while user navigates
+                        refresh();
+                        setInterval(refresh, 60000);
+                      })();
+                    </script>
                     {% if user.is_staff %}<div class="admin-badge"><i class="fas fa-shield-alt"></i> ADMIN</div>{% endif %}
                 </div>
             </header>

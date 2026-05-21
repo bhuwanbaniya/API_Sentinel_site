@@ -14,11 +14,14 @@
         <button id="btn-attack-path" onclick="toggleAttackPaths()" style="background: transparent; color: #f85149; border: 1px solid #f85149; padding: 8px 12px; border-radius: 6px; cursor: pointer; transition: all 0.3s; display: flex; align-items: center; gap: 5px;"><i class="fas fa-fire"></i> Attack Paths</button>
         <button onclick="exportNetwork()" style="background: transparent; color: var(--accent); border: 1px solid var(--accent); padding: 8px 12px; border-radius: 6px; cursor: pointer; transition: all 0.3s; display: flex; align-items: center; gap: 5px;"><i class="fas fa-download"></i> Export</button>
         
-        <!-- Target Selection Dropdown -->
-        <form method="GET" action="{% url 'topology' %}" style="display: flex; margin: 0; align-items: center;">
-            <select name="report_id" class="target-select" onchange="this.form.submit()">
+        {# ----- Target Selection Dropdown (prominent, labelled) ----- #}
+        <form method="GET" action="{% url 'topology' %}" class="target-select-wrap" style="display: flex; margin: 0; align-items: center; gap: 8px;">
+            <label for="target-select-input" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); white-space: nowrap;">
+                <i class="fas fa-bullseye" style="color: var(--accent); margin-right: 4px;"></i>Target
+            </label>
+            <select id="target-select-input" name="report_id" class="target-select" onchange="this.form.submit()" title="Switch the topology graph to a different scanned target">
                 {% if not selected_report_id %}
-                <option value="" selected disabled>Select a Target...</option>
+                <option value="" selected disabled>— Select scanned target —</option>
                 {% endif %}
                 {% for t in unique_targets %}
                     <option value="{{ t.id }}" {% if t.id == selected_report_id %}selected{% endif %}>{{ t.url }}</option>

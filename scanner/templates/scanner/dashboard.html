@@ -97,7 +97,7 @@
                     </div>
                     <div class="feed-item-title">{{ f.name }}</div>
                     <div class="feed-item-desc">Target: {{ f.target|truncatechars:40 }}</div>
-                    <a href="#" class="btn-investigate">Investigate</a>
+                    <a href="{% url 'report_detail' f.report_id %}#finding-{{ f.name|slugify }}" class="btn-investigate">Investigate &rarr;</a>
                 </div>
                 {% empty %}
                 <div class="feed-item" style="text-align: center; color: var(--text-muted);">No critical alerts.</div>
