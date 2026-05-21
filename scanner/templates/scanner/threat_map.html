@@ -131,10 +131,10 @@
 {# ---------- top KPI strip ---------- #}
 <div class="stat-strip">
   <div class="stat-card active"><div class="stat-num" id="kpi-running">0</div><div class="stat-lbl">Active Scans</div></div>
-  <div class="stat-card critical"><div class="stat-num" id="kpi-critical">0</div><div class="stat-lbl">Critical (Session)</div></div>
-  <div class="stat-card high"><div class="stat-num" id="kpi-high">0</div><div class="stat-lbl">High (Session)</div></div>
+  <div class="stat-card critical"><div class="stat-num" id="kpi-critical">0</div><div class="stat-lbl">Total Critical</div></div>
+  <div class="stat-card high"><div class="stat-num" id="kpi-high">0</div><div class="stat-lbl">Total High</div></div>
   <div class="stat-card"><div class="stat-num" id="kpi-recon">0</div><div class="stat-lbl">Hosts Discovered</div></div>
-  <div class="stat-card"><div class="stat-num" id="kpi-events">0</div><div class="stat-lbl">Live Events</div></div>
+  <div class="stat-card"><div class="stat-num" id="kpi-events">0</div><div class="stat-lbl">Total Events</div></div>
 </div>
 
 <div class="live-map-grid">
@@ -246,7 +246,7 @@
 
   function handleEvent(ev, isHistorical = false) {
     if (ev.type === 'heartbeat' || ev.type === 'connected') return;
-    if (!isHistorical) counts.events += 1;
+    counts.events += 1;
 
     if (ev.type === 'scan.started') {
       if (!isHistorical) counts.running += 1;
@@ -264,10 +264,9 @@
       `, 'event-scan-completed', isHistorical);
     } else if (ev.type === 'finding') {
       const sev = (ev.payload.severity || 'Low').toLowerCase();
-      if (!isHistorical) {
-          if (sev === 'critical') counts.critical += 1;
-          else if (sev === 'high') counts.high += 1;
-      }
+      if (sev === 'critical') counts.critical += 1;
+      else if (sev === 'high') counts.high += 1;
+      
       const mitre = ev.payload.mitre ? ` <span style="opacity:0.7">${ev.payload.mitre}</span>` : '';
       const conf = ev.payload.confidence != null ? ` <span style="opacity:0.6">[conf ${ev.payload.confidence}]</span>` : '';
       appendFeed(`
@@ -282,7 +281,7 @@
         <div class="feed-sub">On ${ev.target} — adaptive evasion engaged</div>
       `, 'event-waf-detected', isHistorical);
     } else if (ev.type === 'recon') {
-      if (!isHistorical) counts.recon += ev.payload.count || 0;
+      counts.recon += ev.payload.count || 0;
       appendFeed(`
         <div class="feed-meta">${fmtTime(ev.timestamp)} • RECON ${isHistorical ? '(HISTORY)' : ''}</div>
         <div class="feed-headline">${ev.payload.kind}: ${ev.payload.count} discovered</div>
