@@ -950,7 +950,11 @@ def threat_map_view(request):
                 'note': f"{waf['name']} sits in front of this target. WAF IP = target IP (anycast CDN).",
             })
 
-    return render(request, 'scanner/threat_map.html', {'map_data_json': map_data})
+    from .live_events import bus
+    return render(request, 'scanner/threat_map.html', {
+        'map_data_json': map_data,
+        'event_history': bus.ring_snapshot()
+    })
 
 @login_required
 def topology_view(request):
@@ -1137,4 +1141,84 @@ def threat_stream_snapshot(request):
     """JSON snapshot of the recent-events ring buffer (for backfilling the page)."""
     from .live_events import bus
     return JsonResponse({"events": bus.ring_snapshot()})
+
+
+@login_required
+def threat_intel_view(request):
+    """
+    Global Threat Intelligence view.
+    Fetches the CISA Known Exploited Vulnerabilities (KEV) feed and displays
+    real-world cyber-attack trends on a global map.
+    """
+    CISA_KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+    
+    # Try to get from cache first
+    cached_data = cache.get("cisa_kev_data")
+    if not cached_data:
+        try:
+            resp = requests.get(CISA_KEV_URL, timeout=10)
+            if resp.status_code == 200:
+                cached_data = resp.json()
+                cache.set("cisa_kev_data", cached_data, 86400) # Cache for 24h
+        except Exception as e:
+            print(f"Error fetching CISA KEV: {e}")
+            cached_data = {"vulnerabilities": []}
+            
+    vulnerabilities = cached_data.get("vulnerabilities", [])
+    
+    # Sort by date added (descending)
+    vulnerabilities.sort(key=lambda x: x.get('dateAdded', ''), reverse=True)
+    
+    # Limit to top 50 for the map and 100 for the list
+    top_50 = vulnerabilities[:50]
+    
+    intel_markers = []
+    # Vendor to approximate lat/lon mapping for global visualization
+    vendor_locations = {
+        "Microsoft": [47.67, -122.12], # Redmond, WA
+        "Apple": [37.33, -122.03],    # Cupertino, CA
+        "Google": [37.42, -122.08],   # Mountain View, CA
+        "Cisco": [37.41, -121.92],    # San Jose, CA
+        "Adobe": [37.33, -121.89],    # San Jose, CA
+        "Oracle": [37.53, -122.26],   # Redwood City, CA
+        "Apache": [34.05, -118.24],   # LA (Generic)
+        "Linux": [45.52, -122.67],    # Portland, OR
+        "Citrix": [26.12, -80.14],    # Fort Lauderdale, FL
+        "Fortinet": [37.35, -121.95], # Santa Clara, CA
+        "VMware": [37.40, -122.14],   # Palo Alto, CA
+        "Atlassian": [-33.86, 151.20], # Sydney, Australia
+        "SAP": [49.29, 8.64],         # Walldorf, Germany
+        "IBM": [41.12, -73.71],       # Armonk, NY
+    }
+
+    import random
+    for v in top_50:
+        vendor = v.get('vendorProject', 'Generic')
+        loc = vendor_locations.get(vendor)
+        
+        if not loc:
+            # Randomize a bit to make the map look global if vendor location is unknown
+            loc = [random.uniform(-40, 60), random.uniform(-120, 140)]
+        else:
+            # Add small jitter to separate multiple vulnerabilities for same vendor
+            loc = [loc[0] + random.uniform(-0.5, 0.5), loc[1] + random.uniform(-0.5, 0.5)]
+            
+        intel_markers.append({
+            "cve": v.get('cveID'),
+            "vendor": v.get('vendorProject'),
+            "product": v.get('product'),
+            "name": v.get('vulnerabilityName'),
+            "date": v.get('dateAdded'),
+            "lat": loc[0],
+            "lon": loc[1]
+        })
+        
+    context = {
+        "intel_markers": intel_markers,
+        "recent_vulns": vulnerabilities[:100],
+        "total_vulns": len(vulnerabilities),
+        "last_updated": cached_data.get("dateReleased", "Unknown")
+    }
+    
+    return render(request, 'scanner/threat_intel.html', context)
 

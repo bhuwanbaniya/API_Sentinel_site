@@ -165,6 +165,7 @@
 </div>
 
 {{ map_data_json|json_script:"map-data" }}
+{{ event_history|json_script:"event-history" }}
 
 <script>
 (function() {
@@ -178,7 +179,7 @@
   const seenMarkers = {};  // key = "lat,lon,url" -> marker
   function addMarker(t) {
     if (!t.lat || !t.lon) return;
-    const key = `${t.lat.toFixed(2)},${t.lon.toFixed(2)},${t.url}`;
+    const key = `${parseFloat(t.lat).toFixed(2)},${parseFloat(t.lon).toFixed(2)},${t.url}`;
     if (seenMarkers[key]) return;
     let pulseClass = 'pulse-low';
     if (t.max_severity === 'Critical') pulseClass = 'pulse-critical';
@@ -196,7 +197,7 @@
       <div class="popup-title">${t.url}</div>
       <div class="popup-detail"><strong>IP:</strong> ${t.ip || '—'}</div>
       <div class="popup-detail"><strong>Category:</strong> ${t.category || 'target'}</div>
-      <div class="popup-detail"><strong>Vulns:</strong> ${t.vuln_count}</div>
+      <div class="popup-detail"><strong>Vulns:</strong> ${t.vuln_count || 0}</div>
       <div class="popup-detail"><strong>Max Severity:</strong> <span style="color:${sevColor};font-weight:bold">${t.max_severity}</span></div>
     `;
     seenMarkers[key] = L.marker([t.lat, t.lon], { icon }).addTo(map).bindPopup(popupContent);
@@ -223,65 +224,80 @@
   }
 
   function fmtTime(iso) {
-    try { return new Date(iso).toLocaleTimeString(); } catch(e) { return iso; }
+    try { 
+        const date = new Date(iso);
+        return isNaN(date.getTime()) ? iso : date.toLocaleTimeString(); 
+    } catch(e) { return iso; }
   }
 
-  function appendFeed(html, cls) {
+  function appendFeed(html, cls, isHistorical = false) {
     if (placeholder && placeholder.parentNode) placeholder.remove();
     const div = document.createElement('div');
     div.className = 'feed-item ' + cls;
+    if (isHistorical) {
+        div.style.opacity = '0.7';
+        div.style.borderLeftStyle = 'dashed';
+    }
     div.innerHTML = html;
     feedList.insertBefore(div, feedList.firstChild);
-    // Cap the feed at 80 entries so the DOM doesn't explode on long sessions
+    // Cap the feed at 80 entries 
     while (feedList.children.length > 80) feedList.removeChild(feedList.lastChild);
   }
 
-  function handleEvent(ev) {
+  function handleEvent(ev, isHistorical = false) {
     if (ev.type === 'heartbeat' || ev.type === 'connected') return;
-    counts.events += 1;
+    if (!isHistorical) counts.events += 1;
 
     if (ev.type === 'scan.started') {
-      counts.running += 1;
+      if (!isHistorical) counts.running += 1;
       appendFeed(`
-        <div class="feed-meta">${fmtTime(ev.timestamp)} • SCAN STARTED</div>
+        <div class="feed-meta">${fmtTime(ev.timestamp)} • SCAN STARTED ${isHistorical ? '(HISTORY)' : ''}</div>
         <div class="feed-headline">Scan launched against <code>${ev.target}</code></div>
         <div class="feed-sub">Profile: ${(ev.payload && ev.payload.profile) || 'standard'}</div>
-      `, 'event-scan-started');
+      `, 'event-scan-started', isHistorical);
     } else if (ev.type === 'scan.completed') {
-      counts.running = Math.max(0, counts.running - 1);
+      if (!isHistorical) counts.running = Math.max(0, counts.running - 1);
       appendFeed(`
-        <div class="feed-meta">${fmtTime(ev.timestamp)} • SCAN COMPLETED</div>
+        <div class="feed-meta">${fmtTime(ev.timestamp)} • SCAN COMPLETED ${isHistorical ? '(HISTORY)' : ''}</div>
         <div class="feed-headline">${ev.target} — ${ev.payload.findings_count} confirmed finding(s)</div>
         <div class="feed-sub">Status: ${ev.payload.status}</div>
-      `, 'event-scan-completed');
+      `, 'event-scan-completed', isHistorical);
     } else if (ev.type === 'finding') {
       const sev = (ev.payload.severity || 'Low').toLowerCase();
-      if (sev === 'critical') counts.critical += 1;
-      else if (sev === 'high') counts.high += 1;
+      if (!isHistorical) {
+          if (sev === 'critical') counts.critical += 1;
+          else if (sev === 'high') counts.high += 1;
+      }
       const mitre = ev.payload.mitre ? ` <span style="opacity:0.7">${ev.payload.mitre}</span>` : '';
       const conf = ev.payload.confidence != null ? ` <span style="opacity:0.6">[conf ${ev.payload.confidence}]</span>` : '';
       appendFeed(`
-        <div class="feed-meta">${fmtTime(ev.timestamp)} • ${(ev.payload.severity || '').toUpperCase()} FINDING${conf}${mitre}</div>
+        <div class="feed-meta">${fmtTime(ev.timestamp)} • ${(ev.payload.severity || '').toUpperCase()} FINDING${isHistorical ? ' (HISTORY)' : ''}${conf}${mitre}</div>
         <div class="feed-headline">${ev.payload.name}</div>
         <div class="feed-sub">${ev.target}${ev.payload.path ? ' → ' + ev.payload.path : ''}</div>
-      `, 'event-finding sev-' + sev);
+      `, 'event-finding sev-' + sev, isHistorical);
     } else if (ev.type === 'waf.detected') {
       appendFeed(`
-        <div class="feed-meta">${fmtTime(ev.timestamp)} • WAF DETECTED</div>
+        <div class="feed-meta">${fmtTime(ev.timestamp)} • WAF DETECTED ${isHistorical ? '(HISTORY)' : ''}</div>
         <div class="feed-headline">${ev.payload.waf} <span style="opacity:0.6">(${ev.payload.vendor})</span></div>
         <div class="feed-sub">On ${ev.target} — adaptive evasion engaged</div>
-      `, 'event-waf-detected');
+      `, 'event-waf-detected', isHistorical);
     } else if (ev.type === 'recon') {
-      counts.recon += ev.payload.count || 0;
+      if (!isHistorical) counts.recon += ev.payload.count || 0;
       appendFeed(`
-        <div class="feed-meta">${fmtTime(ev.timestamp)} • RECON</div>
+        <div class="feed-meta">${fmtTime(ev.timestamp)} • RECON ${isHistorical ? '(HISTORY)' : ''}</div>
         <div class="feed-headline">${ev.payload.kind}: ${ev.payload.count} discovered</div>
         <div class="feed-sub">${ev.target}</div>
-      `, 'event-recon');
-    } else if (ev.type === 'scan.progress') {
-      // light-touch; don't flood the feed with progress noise
+      `, 'event-recon', isHistorical);
     }
     setKpi();
+  }
+
+  // -------- Backfill from History --------
+  const history = JSON.parse(document.getElementById('event-history').textContent);
+  if (history && history.length > 0) {
+      // Sort history to show newest at top (appendFeed puts newest at top)
+      // so we should process oldest to newest
+      history.forEach(ev => handleEvent(ev, true));
   }
 
   // EventSource isn't available in some old Safari but is fine for everything else

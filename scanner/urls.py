@@ -27,6 +27,7 @@ urlpatterns = [
     path('scan/stop/<int:report_id>/', views.stop_scan_view, name='stop_scan'),
     path('history/toggle_schedule/<int:report_id>/', views.toggle_schedule_api, name='toggle_schedule'),
     path('threat-map/', views.threat_map_view, name='threat_map'),
+    path('threat-intel/', views.threat_intel_view, name='threat_intel'),
     path('threat-stream/', views.threat_stream_view, name='threat_stream'),
     path('threat-stream/snapshot/', views.threat_stream_snapshot, name='threat_stream_snapshot'),
     path('topology/', views.topology_view, name='topology'),

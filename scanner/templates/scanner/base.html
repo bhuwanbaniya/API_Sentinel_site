@@ -44,6 +44,10 @@
                     <i class="fas fa-globe-americas"></i> Threat Map
                 </a>
 
+                <a href="{% url 'threat_intel' %}" class="nav-item {% if request.resolver_match.url_name == 'threat_intel' %}active{% endif %}">
+                    <i class="fas fa-satellite"></i> Global Intel
+                </a>
+
                 <div style="border-top: 1px solid var(--card-border); margin: 10px 0;"></div>
 
                 <a href="{% url 'enable_2fa' %}" class="nav-item {% if request.resolver_match.url_name == 'enable_2fa' %}active{% endif %}">
