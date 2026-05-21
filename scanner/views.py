@@ -5,7 +5,7 @@ from django.contrib.auth import login, authenticate
 from django.contrib import messages
 from django.utils import timezone
 from datetime import timedelta
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
 from django.core.mail import send_mail
 from django.conf import settings
 from django.urls import reverse
@@ -248,7 +248,7 @@ def run_scan_in_background(report_id, spec_content, base_url, auth_headers, scan
         previous_report = ScanReport.objects.filter(
             user=report.user, 
             target_url=report.target_url, 
-            status='Success'
+            status__in=['Success', 'Completed']
         ).exclude(id=report_id).order_by('-scan_date').first()
         
         trend_summary = ""
@@ -412,7 +412,7 @@ def dashboard(request):
     critical_findings = []
 
     for report in all_reports:
-        if report.status == 'Success' and report.result_json:
+        if report.status in ['Success', 'Completed'] and report.result_json:
             vulns = report.result_json.get('vulnerabilities', [])
             total_vulnerabilities += len(vulns)
             total_endpoints = max(total_endpoints, len(report.result_json.get('endpoints', [])))
@@ -789,7 +789,22 @@ from django.core.cache import cache
 
 @login_required
 def threat_map_view(request):
-    reports = ScanReport.objects.filter(user=request.user, status='Success').order_by('-scan_date')
+    """
+    Live Threat Map view.
+    
+    Aggregates every successful scan the user has run and plots the geographic
+    location of:
+      - the target host itself
+      - any subdomains the recon engine discovered (cert-transparency)
+      - the WAF host (if a WAF was fingerprinted)
+    
+    Returns a single deduplicated marker per (ip, category) pair so the map
+    isn't cluttered with overlapping points on the same CDN.
+    """
+    reports = ScanReport.objects.filter(
+        user=request.user,
+        status__in=['Success', 'Completed']
+    ).order_by('-scan_date')
     
     targets = {}
     for r in reports:
@@ -863,13 +878,83 @@ def threat_map_view(request):
             
             data['lat'] = geo['lat'] + jitter_lat
             data['lon'] = geo['lon'] + jitter_lon
+            data['category'] = 'target'  # marker category for the UI legend
             map_data.append(data)
+
+    # ------- Subdomains discovered by the cert-transparency engine -------
+    # Each scan's report_json may include findings whose evidence is from crt.sh.
+    seen_subs = set()
+    for r in reports:
+        if not r.result_json: continue
+        for v in r.result_json.get('vulnerabilities', []):
+            ev = (v.get('evidence') or {})
+            if ev.get('source') == 'crt.sh' and ev.get('subdomain'):
+                sub = ev['subdomain']
+                if sub in seen_subs: continue
+                seen_subs.add(sub)
+                try:
+                    ip = cache.get(f"ip_{sub}") or socket.gethostbyname(sub)
+                    cache.set(f"ip_{sub}", ip, 86400)
+                    geo = cache.get(f"geo_{ip}")
+                    if not geo:
+                        resp = requests.get(f"http://ip-api.com/json/{ip}", timeout=3).json()
+                        if resp.get('status') == 'success':
+                            geo = {'lat': resp.get('lat'), 'lon': resp.get('lon')}
+                            cache.set(f"geo_{ip}", geo, 86400 * 30)
+                    if geo:
+                        # Tiny jitter (~5 km) so multiple subdomains on the same
+                        # CDN edge don't perfectly stack on each other.
+                        import random
+                        map_data.append({
+                            'url': sub,                          # bare hostname
+                            'ip': ip,
+                            'lat': geo['lat'] + random.uniform(-0.03, 0.03),
+                            'lon': geo['lon'] + random.uniform(-0.03, 0.03),
+                            'vuln_count': 0,                     # NOT scanned
+                            'max_severity': 'Info',
+                            'category': 'subdomain',
+                            'discovered_via': 'cert-transparency (crt.sh)',
+                            'note': 'Discovered via public SSL logs — NOT scanned.',
+                        })
+                except (socket.gaierror, Exception):
+                    continue
+
+    # ------- WAF host IP (if a WAF was fingerprinted on any scan) -------
+    seen_wafs = set()
+    for r in reports:
+        if not r.result_json: continue
+        waf = r.result_json.get('waf_detected')
+        if not waf or not waf.get('name'): continue
+        # WAFs are global CDNs — represent each unique WAF as one marker
+        # placed at the target's location (close enough for the map)
+        if waf['name'] in seen_wafs: continue
+        seen_wafs.add(waf['name'])
+        host = urlparse(r.target_url).netloc.split(':')[0]
+        ip = cache.get(f"ip_{host}")
+        geo = cache.get(f"geo_{ip}") if ip else None
+        if geo:
+            # WAFs sit *in front of* the target IP (anycast CDN). The marker
+            # belongs at the target's location — not at an arbitrary visual offset.
+            # We add a barely-perceptible jitter so the WAF chip is clickable on
+            # top of the target marker, but it's geographically the same point.
+            import random
+            map_data.append({
+                'url': f"{waf['name']} (WAF)",
+                'ip': ip,
+                'lat': geo['lat'] + random.uniform(-0.01, 0.01),
+                'lon': geo['lon'] + random.uniform(-0.01, 0.01),
+                'vuln_count': 0,
+                'max_severity': 'Info',
+                'category': 'waf',
+                'vendor': waf.get('vendor', ''),
+                'note': f"{waf['name']} sits in front of this target. WAF IP = target IP (anycast CDN).",
+            })
 
     return render(request, 'scanner/threat_map.html', {'map_data_json': map_data})
 
 @login_required
 def topology_view(request):
-    reports = ScanReport.objects.filter(user=request.user, status='Success').order_by('-scan_date')
+    reports = ScanReport.objects.filter(user=request.user, status__in=['Success', 'Completed']).order_by('-scan_date')
     
     unique_targets = []
     seen = set()
@@ -1007,3 +1092,49 @@ def oast_catch_view(request, token):
 
     # Return a generic 200 OK so the attacker doesn't know what hit them
     return HttpResponse("OK", status=200)
+
+
+# ============================================================================
+# Live Threat Map — Server-Sent Events stream of scan events
+# ============================================================================
+@login_required
+def threat_stream_view(request):
+    """
+    Server-Sent Events endpoint. The threat-map page subscribes here and
+    receives a real-time stream of scan events (started, finding, recon,
+    waf.detected, scan.progress, scan.completed).
+
+    Why SSE not WebSocket: SSE is one-way, dirt-simple, works through every
+    HTTP proxy, and Django streams it with no extra dependencies. We don't
+    need bi-directional traffic for a read-only dashboard.
+    """
+    import json as _json
+    from .live_events import bus
+
+    def event_generator():
+        # Send an initial "connected" event so the dashboard knows the
+        # stream is live even before the first real event fires.
+        yield ("event: connected\n"
+               "data: " + _json.dumps({"type": "connected", "subscribers": bus.subscriber_count()}) +
+               "\n\n")
+        q = bus.subscribe(replay_recent=True)
+        try:
+            for event in bus.stream(q, heartbeat_seconds=15):
+                payload = _json.dumps(event, default=str)
+                yield f"event: {event['type']}\ndata: {payload}\n\n"
+        finally:
+            bus.unsubscribe(q)
+
+    resp = StreamingHttpResponse(event_generator(), content_type="text/event-stream")
+    resp["Cache-Control"] = "no-cache"
+    resp["X-Accel-Buffering"] = "no"  # Disable nginx buffering when fronted
+    resp["Connection"] = "keep-alive"
+    return resp
+
+
+@login_required
+def threat_stream_snapshot(request):
+    """JSON snapshot of the recent-events ring buffer (for backfilling the page)."""
+    from .live_events import bus
+    return JsonResponse({"events": bus.ring_snapshot()})
+

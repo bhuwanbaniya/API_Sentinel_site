@@ -1,0 +1,45 @@
+Metadata-Version: 2.4
+Name: api-sentinel
+Version: 1.0.0
+Summary: Dynamic + Static API security scanner with zero-FP verification.
+Classifier: Development Status :: 4 - Beta
+Classifier: Environment :: Console
+Classifier: Intended Audience :: Information Technology
+Classifier: Topic :: Security
+Classifier: License :: OSI Approved :: MIT License
+Classifier: Programming Language :: Python :: 3 :: Only
+Classifier: Programming Language :: Python :: 3.10
+Classifier: Programming Language :: Python :: 3.11
+Classifier: Programming Language :: Python :: 3.12
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Requires-Dist: requests>=2.32
+Requires-Dist: PyYAML>=6.0
+Requires-Dist: Django>=5.0
+Requires-Dist: APScheduler>=3.10
+Requires-Dist: django-apscheduler>=0.7
+Requires-Dist: python-dotenv>=1.0
+Requires-Dist: pyotp>=2.9
+Requires-Dist: qrcode>=8.0
+Requires-Dist: fpdf>=1.7
+Requires-Dist: pillow>=10.0
+Dynamic: classifier
+Dynamic: description
+Dynamic: description-content-type
+Dynamic: requires-dist
+Dynamic: requires-python
+Dynamic: summary
+
+# API Sentinel
+
+An Enterprise-Grade Dynamic Application Security Testing (DAST) tool designed for APIs.
+
+## Features
+- **Turbo-Charged Concurrency Engine:** Uses `ThreadPoolExecutor` and `requests.Session()` pooling to scan 15 endpoints simultaneously with zero latency.
+- **Maltego-Inspired Topology Map:** Visualizes backend architecture with an interactive D3/Vis.js graph.
+- **OSINT Shadow API Discovery:** Automatically scrapes the Wayback Machine to find undocumented "shadow" APIs.
+- **Out-of-Band (OAST) Listener:** Catch blind Command Injection and blind SSRF callbacks.
+
+## Setup
+1. `pip install -r requirements.txt`
+2. `python manage.py runserver`
