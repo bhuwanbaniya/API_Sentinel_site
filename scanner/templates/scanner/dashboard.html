@@ -18,6 +18,8 @@
     </div>
     <a href="{% url 'scan_progress' active_scan.id %}" class="btn btn-primary" style="font-size: 13px; padding: 6px 12px; font-weight: 500;">View Live Terminal &rarr;</a>
 </div>
+{% endif %}
+
 <style>
     @keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     .btn-investigate-premium {
