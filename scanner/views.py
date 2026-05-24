@@ -702,6 +702,123 @@ def report_detail_view(request, report_id):
         'mitre_summary': mitre_summary,
     })
 
+
+# ---------------------------------------------------------------------------
+# Investigate — single-finding deep-dive page (distinct from Report Detail)
+# ---------------------------------------------------------------------------
+# Report Detail   = full overview, every finding listed, charts.
+# Investigate     = drill into ONE finding: timeline, evidence, MITRE chain,
+#                   reproduction, fix guidance, related findings on the same
+#                   endpoint, and quick triage actions.
+# ---------------------------------------------------------------------------
+@login_required
+def investigate_view(request, report_id, finding_slug):
+    from django.utils.text import slugify
+
+    report = get_object_or_404(ScanReport, pk=report_id, user=request.user)
+    vulns = report.result_json.get('vulnerabilities', [])
+    endpoints = report.result_json.get('endpoints', [])
+
+    # Locate the finding by slug of its name
+    target = None
+    target_index = None
+    for i, v in enumerate(vulns):
+        if slugify(v.get('name', '')) == finding_slug:
+            target = v.copy()
+            target_index = i
+            break
+
+    if target is None:
+        messages.error(request, "Finding not found in this report.")
+        return redirect('report_detail', report_id=report_id)
+
+    # Enrich with remediation guidance
+    rem = get_remediation(target.get('name', ''))
+    if rem:
+        target.update(rem)
+
+    # Build reproduction steps (curl for DAST, file location for SAST)
+    path = target.get('path', '')
+    if path:
+        clean_base = report.target_url.rstrip('/')
+        method = "POST" if "(Status: 405)" in target.get('description', '') else "GET"
+        is_sast = report.target_url.startswith('SAST:') \
+            or report.target_url.endswith('.git') \
+            or 'github.com' in report.target_url.lower()
+        if is_sast:
+            repo_name = report.target_url.replace('SAST: ', '').replace('SAST:', '').strip()
+            target['repro_curl'] = None
+            target['verification_steps'] = [
+                f"Navigate to the cloned repository: {repo_name}",
+                f"Locate the file: {path}",
+                "Review the surrounding code to verify the issue",
+                f"Evidence snippet: {target.get('evidence', {}).get('snippet', 'See code file')}",
+            ]
+        else:
+            target['repro_curl'] = f'curl -i -X {method} "{clean_base}{path}"'
+            target['verification_steps'] = [
+                "Open a terminal or Postman",
+                f"Execute: {target['repro_curl']}",
+                "Confirm the response matches the description below",
+                "If confirmed, treat as a true positive and remediate",
+            ]
+
+    # MITRE ATT&CK enrichment for this single finding
+    try:
+        from .mitre import map_finding
+        mitre = map_finding(target)
+        if mitre:
+            target['mitre'] = mitre
+    except Exception:
+        pass
+
+    # Related findings: same path (endpoint) or same severity
+    target_path = target.get('path', '')
+    target_sev = target.get('severity', '')
+    related = []
+    for i, v in enumerate(vulns):
+        if i == target_index:
+            continue
+        if (target_path and v.get('path') == target_path) \
+                or (v.get('severity') == target_sev and v.get('name') != target.get('name')):
+            v_summary = {
+                'name': v.get('name'),
+                'severity': v.get('severity'),
+                'path': v.get('path'),
+                'slug': slugify(v.get('name', '')),
+            }
+            related.append(v_summary)
+        if len(related) >= 5:
+            break
+
+    # Endpoint context
+    endpoint_info = None
+    for ep in endpoints:
+        if ep.get('path') == target_path:
+            endpoint_info = ep
+            break
+
+    # Severity colour for UI
+    sev_colour = {
+        'Critical': '#7c0a0a',
+        'High':     '#f85149',
+        'Medium':   '#f0ad4e',
+        'Low':      '#58a6ff',
+        'Info':     '#8b949e',
+    }.get(str(target.get('severity', 'Low')).title(), '#8b949e')
+
+    return render(request, 'scanner/investigate.html', {
+        'report': report,
+        'finding': target,
+        'finding_index': target_index + 1,
+        'total_findings': len(vulns),
+        'related': related,
+        'endpoint': endpoint_info,
+        'sev_colour': sev_colour,
+        'finding_slug': finding_slug,
+    })
+
+
 @login_required
 def delete_report_view(request, report_id):
     if request.method == 'POST':
@@ -1306,4 +1423,3 @@ def notifications_api(request):
             break
 
     return JsonResponse({"unread": unread, "items": items})
-

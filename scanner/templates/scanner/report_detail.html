@@ -86,6 +86,7 @@
                             {% endif %}
                             <strong style="margin-left: 10px; font-size: 15px;">{{ vuln.name }}</strong>
                         </div>
+                        <a href="{% url 'investigate_finding' report.id vuln.name|slugify %}" class="btn btn-secondary" style="font-size: 11px; padding: 4px 10px;">Investigate &rarr;</a>
                     </div>
                     
                     <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 15px; line-height: 1.5;">{{ vuln.description }}</p>
