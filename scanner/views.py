@@ -795,8 +795,10 @@ def investigate_view(request, report_id, finding_slug):
     # Endpoint context
     endpoint_info = None
     for ep in endpoints:
-        if ep.get('path') == target_path:
-            endpoint_info = ep
+        ep_path = ep.get('path') if isinstance(ep, dict) else ep
+        if ep_path == target_path:
+            # If it's just a string, wrap it in a dict for the template
+            endpoint_info = ep if isinstance(ep, dict) else {'path': ep}
             break
 
     # Severity colour for UI
