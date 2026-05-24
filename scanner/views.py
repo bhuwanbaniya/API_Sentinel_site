@@ -4,6 +4,7 @@ from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.contrib.auth import login, authenticate
 from django.contrib import messages
 from django.utils import timezone
+from django.utils.text import slugify
 from datetime import timedelta
 from django.http import HttpResponse, JsonResponse, StreamingHttpResponse
 from django.core.mail import send_mail
@@ -1414,7 +1415,7 @@ def notifications_api(request):
                 "severity": sev,
                 "confidence": v.get("confidence", 0),
                 "scan_date": r.scan_date.isoformat(),
-                "url": reverse("report_detail", args=[r.id]),
+                "url": reverse("investigate_finding", args=[r.id, slugify(v.get("name", ""))]),
             })
             unread += 1
             if len(items) >= 10:
