@@ -70,9 +70,23 @@
   @keyframes pulse-med  { 0%{box-shadow:0 0 0 0 rgba(88,166,255,0.7)} 70%{box-shadow:0 0 0 14px rgba(88,166,255,0)} 100%{box-shadow:0 0 0 0 rgba(88,166,255,0)} }
   @keyframes pulse-low  { 0%{box-shadow:0 0 0 0 rgba(139,148,158,0.6)} 70%{box-shadow:0 0 0 10px rgba(139,148,158,0)} 100%{box-shadow:0 0 0 0 rgba(139,148,158,0)} }
 
-  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--card-bg); color: var(--text-main); border: 1px solid var(--card-border); }
-  .popup-title { font-weight: bold; font-family: 'Consolas', monospace; color: var(--accent); margin-bottom: 4px; }
-  .popup-detail { font-size: 12px; }
+  /* Leaflet popup themed to match the cyberpunk dashboard */
+  .leaflet-popup-content-wrapper,
+  .leaflet-popup-tip {
+    background: var(--card-bg) !important;
+    color: var(--text-main) !important;
+    border: 1px solid var(--card-border) !important;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.45) !important;
+  }
+  .leaflet-popup-content-wrapper { border-radius: 6px !important; padding: 4px !important; }
+  .leaflet-popup-content { margin: 10px 12px !important; min-width: 220px; }
+  .leaflet-popup-close-button { color: var(--text-muted) !important; font-size: 18px !important; }
+  .leaflet-popup-close-button:hover { color: var(--accent) !important; }
+  .leaflet-popup-tip-container svg path { fill: var(--card-bg) !important; }
+
+  .popup-title { font-weight: bold; font-family: 'Consolas', monospace; color: var(--accent); margin-bottom: 4px; font-size: 13px; word-break: break-all; }
+  .popup-detail { font-size: 12px; line-height: 1.5; color: var(--text-main); }
+  .popup-detail strong { color: var(--text-muted); font-weight: 500; }
 
   /* ---------- live feed ---------- */
   .feed-pane { display: flex; flex-direction: column; gap: 14px; }

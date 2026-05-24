@@ -144,5 +144,80 @@ class SASTScannerTests(unittest.TestCase):
                              for v in report["vulnerabilities"]))
 
 
+class FalsePositiveSuppressionTests(unittest.TestCase):
+    """Zero-FP guarantees for repos that don't actually contain real source code."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="sast_fp_")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_paper_link_only_repo_finds_nothing(self):
+        _write(os.path.join(self.tmp, "PAPER_LINK.txt"),
+               "Read the paper at https://arxiv.org/abs/2401.12345\n"
+               "Discussion of path(\"/api/foo\") in section 3.\n")
+        _write(os.path.join(self.tmp, "README.md"),
+               "Sample: app.get(\"/api/v1/users\", handler)\n"
+               "See also @app.route(\"/login\") in Flask.\n")
+        report = SASTScanner(self.tmp).scan_directory()
+        self.assertEqual(report["endpoints"], [])
+
+    def test_docs_folder_is_skipped(self):
+        os.makedirs(os.path.join(self.tmp, "docs"), exist_ok=True)
+        _write(os.path.join(self.tmp, "docs", "tutorial.py"),
+               "@app.route(\"/api/example\")\ndef demo(): pass\n")
+        report = SASTScanner(self.tmp).scan_directory()
+        self.assertEqual(report["endpoints"], [])
+
+    def test_tests_folder_is_skipped(self):
+        os.makedirs(os.path.join(self.tmp, "tests"), exist_ok=True)
+        _write(os.path.join(self.tmp, "tests", "test_routes.py"),
+               "@app.route(\"/fixture/path\")\ndef _fx(): pass\n")
+        report = SASTScanner(self.tmp).scan_directory()
+        self.assertEqual(report["endpoints"], [])
+
+    def test_node_modules_skipped(self):
+        os.makedirs(os.path.join(self.tmp, "node_modules", "express", "lib"), exist_ok=True)
+        _write(os.path.join(self.tmp, "node_modules", "express", "lib", "x.js"),
+               "app.get(\"/internal\", h);\n")
+        report = SASTScanner(self.tmp).scan_directory()
+        self.assertEqual(report["endpoints"], [])
+
+    def test_python_hash_comment_skipped(self):
+        _write(os.path.join(self.tmp, "x.py"),
+               "# example only:  @app.route(\"/should-not-fire\")\n"
+               "@app.route(\"/real\")\ndef r(): pass\n")
+        report = SASTScanner(self.tmp).scan_directory()
+        self.assertNotIn("ANY /should-not-fire", report["endpoints"])
+        self.assertTrue(any("/real" in e for e in report["endpoints"]))
+
+    def test_js_slash_comment_skipped(self):
+        _write(os.path.join(self.tmp, "x.js"),
+               "// app.get(\"/commented-out\", h)\n"
+               "app.get(\"/real\", handler);\n")
+        report = SASTScanner(self.tmp).scan_directory()
+        self.assertNotIn("GET /commented-out", report["endpoints"])
+        self.assertIn("GET /real", report["endpoints"])
+
+    def test_static_asset_url_rejected(self):
+        _write(os.path.join(self.tmp, "url.py"),
+               "path(\"static/app.js\", views.serve_static)\n"
+               "path(\"api/users/\", views.users)\n")
+        report = SASTScanner(self.tmp).scan_directory()
+        self.assertFalse(any(".js" in e for e in report["endpoints"]))
+        self.assertTrue(any("api/users" in e for e in report["endpoints"]))
+
+    def test_django_path_requires_views_arg(self):
+        _write(os.path.join(self.tmp, "x.py"),
+               "os.path(\"/tmp/foo\")\n"
+               "subprocess.path(\"/etc/passwd\")\n"
+               "path(\"/legit/\", views.real)\n")
+        report = SASTScanner(self.tmp).scan_directory()
+        self.assertFalse(any("/tmp/foo" in e for e in report["endpoints"]))
+        self.assertFalse(any("/etc/passwd" in e for e in report["endpoints"]))
+        self.assertTrue(any("/legit/" in e for e in report["endpoints"]))
+
+
 if __name__ == "__main__":
     unittest.main()

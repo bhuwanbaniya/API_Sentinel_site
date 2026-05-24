@@ -1,0 +1,338 @@
+﻿.\venv\Scripts\python.exe 
+: System check identified 
+some issues:
+At line:1 char:1
++ 
+.\venv\Scripts\python.exe 
+manage.py migrate 2>&1 | 
+Out-File -FilePath ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo        
+      : NotSpecified: (S  
+  ystem check identifie   
+ d some issues::String    
+) [], RemoteException
+    + FullyQualifiedError 
+   Id : NativeCommandErr  
+  or
+ 
+
+WARNINGS:
+?: (mysql.W002) MariaDB 
+Strict Mode is not set 
+for database connection 
+'default'
+	HINT: MariaDB's Strict 
+Mode fixes many data 
+integrity problems in 
+MariaDB, such as data 
+truncation upon 
+insertion, by escalating 
+warnings into errors. It 
+is strongly recommended 
+you activate it. See: http
+s://docs.djangoproject.com
+/en/6.0/ref/databases/#mys
+ql-sql-mode
+Operations to perform:
+  Apply all migrations: admin, auth, contenttypes, django_apscheduler, scanner, sessions
+Running migrations:
+Traceback (most recent 
+call last):
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\db\b
+ackends\utils.py", line 
+103, in _execute
+    return 
+self.cursor.execute(sql)
+           
+~~~~~~~~~~~~~~~~~~~^^^^^
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\db\b
+ackends\mysql\base.py", 
+line 78, in execute
+    return self.cursor.exe
+cute(query, args)
+           ~~~~~~~~~~~~~~~
+~~~~^^^^^^^^^^^^^
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\MySQLdb\cur
+sors.py", line 179, in 
+execute
+    res = self._query(mogr
+ified_query)
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\MySQLdb\cur
+sors.py", line 330, in 
+_query
+    db.query(q)
+    ~~~~~~~~^^^
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\MySQLdb\con
+nections.py", line 286, 
+in query
+    _mysql.connection.quer
+y(self, query)
+    ~~~~~~~~~~~~~~~~~~~~~~
+~^^^^^^^^^^^^^
+MySQLdb.OperationalError: 
+(1050, "Table 
+'django_content_type' 
+already exists")
+
+The above exception was 
+the direct cause of the 
+following exception:
+
+Traceback (most recent 
+call last):
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\manage.p
+y", line 26, in <module>
+    main()
+    ~~~~^^
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\manage.p
+y", line 22, in main
+    execute_from_command_l
+ine(sys.argv)
+    ~~~~~~~~~~~~~~~~~~~~~~
+~~~^^^^^^^^^^
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\core
+\management\__init__.py", 
+line 443, in 
+execute_from_command_line
+    utility.execute()
+    ~~~~~~~~~~~~~~~^^
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\core
+\management\__init__.py", 
+line 437, in execute
+    self.fetch_command(sub
+command).run_from_argv(sel
+f.argv)
+    ~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~^^^^
+^^^^^^^
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\core
+\management\base.py", 
+line 420, in run_from_argv
+    self.execute(*args, 
+**cmd_options)
+    ~~~~~~~~~~~~^^^^^^^^^^
+^^^^^^^^^^^^
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\core
+\management\base.py", 
+line 464, in execute
+    output = 
+self.handle(*args, 
+**options)
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\core
+\management\base.py", 
+line 111, in wrapper
+    res = 
+handle_func(*args, 
+**kwargs)
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\core
+\management\commands\migra
+te.py", line 354, in 
+handle
+    post_migrate_state = 
+executor.migrate(
+        targets,
+    ...<3 lines>...
+        
+fake_initial=fake_initial,
+    )
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\db\m
+igrations\executor.py", 
+line 137, in migrate
+    state = self._migrate_
+all_forwards(
+        state, plan, 
+full_plan, fake=fake, 
+fake_initial=fake_initial
+    )
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\db\m
+igrations\executor.py", 
+line 169, in 
+_migrate_all_forwards
+    state = 
+self.apply_migration(
+        state, migration, 
+fake=fake, 
+fake_initial=fake_initial
+    )
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\db\m
+igrations\executor.py", 
+line 257, in 
+apply_migration
+    state = 
+migration.apply(state, 
+schema_editor)
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\db\m
+igrations\migration.py", 
+line 132, in apply
+    operation.database_for
+wards(
+    ~~~~~~~~~~~~~~~~~~~~~~
+~~~~~^
+        self.app_label, 
+schema_editor, old_state, 
+project_state
+        ^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^
+    )
+    ^
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\db\m
+igrations\operations\model
+s.py", line 100, in 
+database_forwards
+    schema_editor.create_m
+odel(model)
+    ~~~~~~~~~~~~~~~~~~~~~~
+~~~~^^^^^^^
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\db\b
+ackends\base\schema.py", 
+line 513, in create_model
+    self.execute(sql, 
+params or None)
+    ~~~~~~~~~~~~^^^^^^^^^^
+^^^^^^^^^^^
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\db\b
+ackends\base\schema.py", 
+line 205, in execute
+    cursor.execute(sql, 
+params)
+    ~~~~~~~~~~~~~~^^^^^^^^
+^^^^^
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\db\b
+ackends\utils.py", line 
+122, in execute
+    return 
+super().execute(sql, 
+params)
+           ~~~~~~~~~~~~~~~
+^^^^^^^^^^^^^
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\db\b
+ackends\utils.py", line 
+79, in execute
+    return self._execute_w
+ith_wrappers(
+           ~~~~~~~~~~~~~~~
+~~~~~~~~~~~~^
+        sql, params, 
+many=False, 
+executor=self._execute
+        ^^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+^^^
+    )
+    ^
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\db\b
+ackends\utils.py", line 
+92, in 
+_execute_with_wrappers
+    return executor(sql, 
+params, many, context)
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\db\b
+ackends\utils.py", line 
+100, in _execute
+    with self.db.wrap_data
+base_errors:
+         ^^^^^^^^^^^^^^^^^
+^^^^^^^^^^^
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\db\u
+tils.py", line 94, in 
+__exit__
+    raise dj_exc_value.wit
+h_traceback(traceback) 
+from exc_value
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\db\b
+ackends\utils.py", line 
+103, in _execute
+    return 
+self.cursor.execute(sql)
+           
+~~~~~~~~~~~~~~~~~~~^^^^^
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\django\db\b
+ackends\mysql\base.py", 
+line 78, in execute
+    return self.cursor.exe
+cute(query, args)
+           ~~~~~~~~~~~~~~~
+~~~~^^^^^^^^^^^^^
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\MySQLdb\cur
+sors.py", line 179, in 
+execute
+    res = self._query(mogr
+ified_query)
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\MySQLdb\cur
+sors.py", line 330, in 
+_query
+    db.query(q)
+    ~~~~~~~~^^^
+  File "E:\FYP - Copy (2)\
+API_sentinel-main\venv\Lib
+\site-packages\MySQLdb\con
+nections.py", line 286, 
+in query
+    _mysql.connection.quer
+y(self, query)
+    ~~~~~~~~~~~~~~~~~~~~~~
+~^^^^^^^^^^^^^
+django.db.utils.Operationa
+lError: (1050, "Table 
+'django_content_type' 
+already exists")
+  Applying contenttypes.0001_initial...

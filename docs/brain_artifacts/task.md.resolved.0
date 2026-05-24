@@ -1,0 +1,13 @@
+# Tasks: Report Mapping & Documentation
+
+- [x] Analyze FYP Final Report Template provided by user
+- [x] Research existing project content for mapping
+- [ ] Create `report_mapping_guidelines.md` to map project to template
+    - [ ] Introduction (Project briefing, problem domain)
+    - [ ] Aims & Objectives
+    - [ ] Artefact (FDD, Subsystems)
+    - [ ] Technology & Tools Justification
+    - [ ] Design Artefacts (SRS, Diagrams)
+    - [ ] Future Scope (AI integration)
+- [ ] Refine Gantt Chart to match handbook requirements (Major milestones focus)
+- [ ] Notify user and request review

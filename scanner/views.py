@@ -35,6 +35,47 @@ from concurrent.futures import ThreadPoolExecutor
 # Global thread pool for user-initiated scans to limit resource usage
 user_scan_pool = ThreadPoolExecutor(max_workers=3)
 
+# --- PDF GENERATION HELPER ---
+def generate_pdf_report_instance(report):
+    """Refactored helper to generate PDF byte content for a ScanReport."""
+    from fpdf import FPDF
+    vulns = report.result_json.get('vulnerabilities', [])
+    
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_fill_color(22, 27, 34); pdf.rect(0, 0, 210, 40, 'F')
+    pdf.set_font("Arial", "B", 24); pdf.set_text_color(255, 255, 255); pdf.cell(0, 20, "API SENTINEL REPORT", ln=True, align="C")
+    
+    pdf.set_text_color(0, 0, 0); pdf.ln(10)
+    pdf.set_font("Arial", "B", 14); pdf.cell(0, 10, "1. Executive Summary", ln=True)
+    pdf.set_font("Arial", "", 11)
+    pdf.cell(0, 8, f"Target: {report.target_url}", ln=True)
+    pdf.cell(0, 8, f"Date: {report.scan_date.strftime('%Y-%m-%d %H:%M')}", ln=True)
+    pdf.cell(0, 8, f"User: {report.user.username if report.user else 'Unknown'}", ln=True)
+    pdf.cell(0, 8, f"Total Findings: {len(vulns)}", ln=True)
+    pdf.ln(10)
+
+    pdf.set_font("Arial", "B", 14); pdf.cell(0, 10, "2. Findings Detail", ln=True)
+    for v in vulns:
+        sev = str(v.get('severity', 'Low')).upper()
+        pdf.set_font("Arial", "B", 11)
+        if sev == "CRITICAL" or sev == "HIGH": pdf.set_text_color(248, 81, 73)
+        elif sev == "MEDIUM": pdf.set_text_color(240, 173, 78)
+        else: pdf.set_text_color(88, 166, 255)
+        
+        cvss_text = f" (CVSS: {v.get('cvss')})" if v.get('cvss') else ""
+        pdf.cell(0, 8, f"[{sev}] {v.get('name')}{cvss_text}", ln=True)
+        
+        pdf.set_text_color(50, 50, 50); pdf.set_font("Arial", "I", 9)
+        if v.get('owasp'):
+            pdf.cell(0, 6, f"OWASP Category: {v.get('owasp')}", ln=True)
+            
+        pdf.set_font("Arial", "", 10)
+        pdf.multi_cell(0, 6, v.get('description'))
+        pdf.ln(4)
+        
+    return pdf.output(dest='S').encode('latin-1')
+
 # ==============================================================================
 # 1. AUTHENTICATION & 2FA VIEWS
 # ==============================================================================
@@ -392,8 +433,16 @@ def run_scan_in_background(report_id, spec_content, base_url, auth_headers, scan
                 from django.core.mail import EmailMultiAlternatives
                 msg = EmailMultiAlternatives(subject, message, getattr(settings, 'EMAIL_HOST_USER', 'alert@apisentinel.com'), [recipient_email])
                 msg.attach_alternative(html_message, "text/html")
+                
+                # Attach the PDF Report
+                try:
+                    pdf_bytes = generate_pdf_report_instance(report)
+                    msg.attach(f"API_Sentinel_Report_{report.id}.pdf", pdf_bytes, 'application/pdf')
+                except Exception as pdf_error:
+                    print(f">>> FAILED TO GENERATE PDF ATTACHMENT: {pdf_error}")
+
                 msg.send(fail_silently=False)
-                print(">>> EMAIL SENT SUCCESSFULLY.")
+                print(">>> EMAIL SENT SUCCESSFULLY (WITH PDF).")
             except Exception as e:
                 print(f">>> FAILED TO SEND EMAIL: {e}")
     except Exception as e:
@@ -673,43 +722,8 @@ def bulk_delete_reports_view(request):
 @login_required
 def download_report_pdf(request, report_id):
     report = get_object_or_404(ScanReport, pk=report_id, user=request.user)
-    vulns = report.result_json.get('vulnerabilities', [])
-    endpoints = report.result_json.get('endpoints', [])
-
-    pdf = FPDF()
-    pdf.add_page()
-    pdf.set_fill_color(22, 27, 34); pdf.rect(0, 0, 210, 40, 'F')
-    pdf.set_font("Arial", "B", 24); pdf.set_text_color(255, 255, 255); pdf.cell(0, 20, "API SENTINEL REPORT", ln=True, align="C")
-    
-    pdf.set_text_color(0, 0, 0); pdf.ln(10)
-    pdf.set_font("Arial", "B", 14); pdf.cell(0, 10, "1. Executive Summary", ln=True)
-    pdf.set_font("Arial", "", 11)
-    pdf.cell(0, 8, f"Target: {report.target_url}", ln=True)
-    pdf.cell(0, 8, f"Date: {report.scan_date.strftime('%Y-%m-%d %H:%M')}", ln=True)
-    pdf.cell(0, 8, f"User: {report.user.username if report.user else 'Unknown'}", ln=True)
-    pdf.cell(0, 8, f"Total Findings: {len(vulns)}", ln=True)
-    pdf.ln(10)
-
-    pdf.set_font("Arial", "B", 14); pdf.cell(0, 10, "2. Findings Detail", ln=True)
-    for v in vulns:
-        sev = str(v.get('severity', 'Low')).upper()
-        pdf.set_font("Arial", "B", 11)
-        if sev == "CRITICAL" or sev == "HIGH": pdf.set_text_color(248, 81, 73)
-        elif sev == "MEDIUM": pdf.set_text_color(240, 173, 78)
-        else: pdf.set_text_color(88, 166, 255)
-        
-        cvss_text = f" (CVSS: {v.get('cvss')})" if v.get('cvss') else ""
-        pdf.cell(0, 8, f"[{sev}] {v.get('name')}{cvss_text}", ln=True)
-        
-        pdf.set_text_color(50, 50, 50); pdf.set_font("Arial", "I", 9)
-        if v.get('owasp'):
-            pdf.cell(0, 6, f"OWASP Category: {v.get('owasp')}", ln=True)
-            
-        pdf.set_font("Arial", "", 10)
-        pdf.multi_cell(0, 6, v.get('description'))
-        pdf.ln(4)
-
-    response = HttpResponse(pdf.output(dest='S').encode('latin-1'), content_type='application/pdf')
+    pdf_bytes = generate_pdf_report_instance(report)
+    response = HttpResponse(pdf_bytes, content_type='application/pdf')
     response['Content-Disposition'] = f'attachment; filename="Report_{report_id}.pdf"'
     return response
 

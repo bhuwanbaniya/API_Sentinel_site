@@ -1,0 +1,60 @@
+{
+  "target": "Git Repository Archive",
+  "status": "Success",
+  "vulnerabilities": [
+    {
+      "name": "Hardcoded Secret/Token",
+      "severity": "Critical",
+      "description": "Found potentially exposed AWS Access Key in auth_utils.py on line 4.\nCode Snippet: `AWS_ACCESS_KEY = \"AKIA1234567890EXAMPLE\"`\n[Violates PCI-DSS Req. 8.2.1]",
+      "cvss": 9.8,
+      "owasp": "API9:2023 Improper Inventory Management"
+    },
+    {
+      "name": "Hardcoded Secret/Token",
+      "severity": "Critical",
+      "description": "Found potentially exposed Generic Secret/Password in auth_utils.py on line 8.\nCode Snippet: `JWT_SECRET = \"super_secret_key_123\"`\n[Violates PCI-DSS Req. 8.2.1]",
+      "cvss": 9.8,
+      "owasp": "API9:2023 Improper Inventory Management"
+    },
+    {
+      "name": "Static Insecure CORS",
+      "severity": "High",
+      "description": "Found wildcard Cross-Origin Resource Sharing (CORS) in server.js on line 6.\nCode Snippet: `app.use(cors({ origin: '*' }));`\n[Violates SOC 2 CC6.1]",
+      "cvss": 7.5,
+      "owasp": "API8:2023 Security Misconfiguration"
+    },
+    {
+      "name": "Hardcoded Secret/Token",
+      "severity": "Critical",
+      "description": "Found potentially exposed AWS Access Key in vulnerable_api_demo\\auth_utils.py on line 4.\nCode Snippet: `AWS_ACCESS_KEY = \"AKIA1234567890EXAMPLE\"`\n[Violates PCI-DSS Req. 8.2.1]",
+      "cvss": 9.8,
+      "owasp": "API9:2023 Improper Inventory Management"
+    },
+    {
+      "name": "Hardcoded Secret/Token",
+      "severity": "Critical",
+      "description": "Found potentially exposed Generic Secret/Password in vulnerable_api_demo\\auth_utils.py on line 8.\nCode Snippet: `JWT_SECRET = \"super_secret_key_123\"`\n[Violates PCI-DSS Req. 8.2.1]",
+      "cvss": 9.8,
+      "owasp": "API9:2023 Improper Inventory Management"
+    },
+    {
+      "name": "Static Insecure CORS",
+      "severity": "High",
+      "description": "Found wildcard Cross-Origin Resource Sharing (CORS) in vulnerable_api_demo\\server.js on line 6.\nCode Snippet: `app.use(cors({ origin: '*' }));`\n[Violates SOC 2 CC6.1]",
+      "cvss": 7.5,
+      "owasp": "API8:2023 Security Misconfiguration"
+    },
+    {
+      "name": "Missing Rate Limiter (Static)",
+      "severity": "Medium",
+      "description": "API endpoints were found in the project, but no common rate-limiting library (e.g., express-rate-limit, flask_limiter) was detected. [Violates SOC 2 CC6.1]",
+      "cvss": 5.3,
+      "owasp": "API4:2023 Unrestricted Resource Consumption"
+    }
+  ],
+  "endpoints": [
+    "GET /api/v1/debug/stats",
+    "POST /admin/config/force-reload",
+    "GET /api/users/search"
+  ]
+}

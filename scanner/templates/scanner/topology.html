@@ -78,10 +78,15 @@
     <div id="mynetwork" style="width: 100%; height: 65vh; background: #0d1117; background-image: linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px); background-size: 30px 30px;"></div>
     
     {% if not nodes_json or nodes_json == '[]' %}
-    <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; color: var(--text-muted);">
-        <i class="fas fa-network-wired fa-3x" style="margin-bottom: 15px; opacity: 0.5;"></i>
-        <h3>No Topology Data</h3>
-        <p>Run a successful scan against this target to generate the map.</p>
+    <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; color: var(--text-muted); max-width: 480px; padding: 20px;">
+        <i class="fas fa-network-wired fa-3x" style="margin-bottom: 15px; opacity: 0.5; color: var(--accent);"></i>
+        <h3 style="color: var(--text-main); margin-bottom: 8px;">No Topology Data</h3>
+        {% if not selected_report_id %}
+        <p style="margin-bottom: 14px;">Select a scanned target from the dropdown above to visualise its API topology graph.</p>
+        <p style="font-size: 12px;">Don't have one yet? <a href="{% url 'new_scan' %}" style="color: var(--accent); text-decoration: none;">Run a new scan →</a></p>
+        {% else %}
+        <p>This scan completed without discovering any endpoints to graph.<br>Try a different scan profile or check the target URL.</p>
+        {% endif %}
     </div>
     {% endif %}
 </div>
@@ -91,16 +96,38 @@
         background: var(--bg-hover);
         color: var(--text-main);
         border: 1px solid var(--card-border);
-        padding: 8px 12px;
+        padding: 8px 32px 8px 12px;
         border-radius: 6px;
         font-family: inherit;
         font-size: 0.9rem;
         outline: none;
         cursor: pointer;
+        min-width: 260px;
+        max-width: 360px;
+        transition: border-color 0.18s, box-shadow 0.18s, background 0.18s;
+        /* custom caret arrow (SVG data-uri) so dark theme is consistent */
+        appearance: none;
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path fill='%2300d2ff' d='M3 4.5l3 3 3-3z'/></svg>");
+        background-repeat: no-repeat;
+        background-position: right 10px center;
+        background-size: 12px 12px;
+    }
+    .target-select:hover {
+        border-color: rgba(0, 210, 255, 0.45);
+        background-color: rgba(0, 210, 255, 0.04);
     }
     .target-select:focus {
         border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(0, 210, 255, 0.15);
     }
+    .target-select option {
+        background: var(--card-bg);
+        color: var(--text-main);
+    }
+    .target-select-wrap label i { transition: transform 0.3s; }
+    .target-select-wrap:hover label i { transform: scale(1.15); }
     .vis-network {
         outline: none;
     }
