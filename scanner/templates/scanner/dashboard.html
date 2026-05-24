@@ -18,7 +18,27 @@
     </div>
     <a href="{% url 'scan_progress' active_scan.id %}" class="btn btn-primary" style="font-size: 13px; padding: 6px 12px; font-weight: 500;">View Live Terminal &rarr;</a>
 </div>
-<style>@keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }</style>
+<style>
+    @keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    .btn-investigate-premium {
+        background: #F0943A;
+        color: white;
+        font-size: 11px;
+        padding: 5px 12px;
+        font-weight: 600;
+        text-decoration: none;
+        border-radius: 4px;
+        border: 1px solid rgba(255,255,255,0.1);
+        display: inline-block;
+        transition: all 0.2s ease;
+    }
+    .btn-investigate-premium:hover {
+        background: #ffaa4f;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(240, 148, 58, 0.3);
+        color: white;
+    }
+</style>
 {% endif %}
 <!-- --- END OF NEW BANNER --- -->
 
@@ -97,9 +117,7 @@
                     </div>
                     <div class="feed-item-title">{{ f.name }}</div>
                     <div class="feed-item-desc">Target: {{ f.target|truncatechars:40 }}</div>
-                    <a href="{% url 'investigate_finding' f.report_id f.name|slugify %}" 
-                       class="btn" 
-                       style="background: #F0943A; color: white; font-size: 11px; padding: 5px 12px; font-weight: 600; text-decoration: none; border-radius: 4px; border: 1px solid rgba(255,255,255,0.1); display: inline-block; margin-top: 10px;">
+                    <a href="{% url 'investigate_finding' f.report_id f.name|slugify %}" class="btn-investigate-premium" style="margin-top: 10px;">
                         Investigate &rarr;
                     </a>
                 </div>
