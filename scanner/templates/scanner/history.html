@@ -10,8 +10,10 @@
 <div class="card">
     <form method="post" action="{% url 'bulk_delete_reports' %}" id="bulk-delete-form">
         {% csrf_token %}
-        <div style="margin-bottom: 10px; display: flex; justify-content: flex-end;">
-            <button type="submit" class="btn btn-danger" onclick="return confirm('Delete selected reports?');" style="background:#f85149; border:none; padding:6px 12px; border-radius:4px; color:#fff; cursor:pointer;">Delete Selected</button>
+        <div style="margin-bottom: 20px; display: flex; justify-content: flex-end;">
+            <button type="submit" class="btn-danger-premium" onclick="return confirm('Delete selected reports?');">
+                <i class="fas fa-trash-alt" style="margin-right: 8px;"></i> Delete Selected
+            </button>
         </div>
         <table class="history-table">
             <thead>
@@ -47,7 +49,9 @@
                     {% endif %}
                 </td>
                 <td>{{ report.scan_date|date:"M d, H:i" }}</td>
-                <td><span class="vuln-badge">{{ report.result_json.vulnerabilities|length|default:0 }}</span></td>
+                <td class="text-sev-{{ report.result_json.vulnerabilities|length|default:0|yesno:'high,info' }}">
+                    <span class="vuln-badge">{{ report.result_json.vulnerabilities|length|default:0 }}</span>
+                </td>
                 
                 <td onclick="event.stopPropagation();">
                     <div style="display: flex; gap: 6px; align-items: flex-end;">
@@ -98,17 +102,17 @@
     <!-- Pagination Controls -->
     <div class="pagination" style="display: flex; justify-content: center; margin-top: 20px; gap: 10px;">
         {% if page_obj.has_previous %}
-            <a href="?page=1{% if query %}&q={{ query }}{% endif %}" class="btn btn-outline" style="border: 1px solid var(--border-color); padding: 5px 10px; border-radius: 4px; color: var(--text-color); text-decoration: none;">&laquo; First</a>
-            <a href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query }}{% endif %}" class="btn btn-outline" style="border: 1px solid var(--border-color); padding: 5px 10px; border-radius: 4px; color: var(--text-color); text-decoration: none;">Previous</a>
+            <a href="?page=1{% if query %}&q={{ query }}{% endif %}" class="btn-secondary-premium" style="font-size: 11px; padding: 6px 12px;">&laquo; First</a>
+            <a href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query }}{% endif %}" class="btn-secondary-premium" style="font-size: 11px; padding: 6px 12px;">Previous</a>
         {% endif %}
 
-        <span class="current-page" style="padding: 5px 10px; color: var(--text-muted);">
+        <span class="current-page" style="padding: 5px 12px; color: var(--text-muted); font-size: 12px; font-weight: 600;">
             Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
         </span>
 
         {% if page_obj.has_next %}
-            <a href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query }}{% endif %}" class="btn btn-outline" style="border: 1px solid var(--border-color); padding: 5px 10px; border-radius: 4px; color: var(--text-color); text-decoration: none;">Next</a>
-            <a href="?page={{ page_obj.paginator.num_pages }}{% if query %}&q={{ query }}{% endif %}" class="btn btn-outline" style="border: 1px solid var(--border-color); padding: 5px 10px; border-radius: 4px; color: var(--text-color); text-decoration: none;">Last &raquo;</a>
+            <a href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query }}{% endif %}" class="btn-secondary-premium" style="font-size: 11px; padding: 6px 12px;">Next</a>
+            <a href="?page={{ page_obj.paginator.num_pages }}{% if query %}&q={{ query }}{% endif %}" class="btn-secondary-premium" style="font-size: 11px; padding: 6px 12px;">Last &raquo;</a>
         {% endif %}
     </div>
     
@@ -212,7 +216,10 @@
     }
     .cron-field-wrapper label {
         font-size: 0.65rem;
-        color: var(--text-muted, #8b949e);
+        color: var(--text-muted);
+        font-weight: 700;
+        text-transform: uppercase;
+        margin-bottom: 2px;
     }
     .cron-save-btn {
         background: rgba(88, 166, 255, 0.1);

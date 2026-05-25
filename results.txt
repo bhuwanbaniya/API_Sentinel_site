@@ -1,0 +1,10 @@
+Checking https://ku.edu.np/ for missing security headers:
+Error: HTTPSConnectionPool(host='ku.edu.np', port=443): Read timed out. (read timeout=10)
+
+Checking TRACE methods:
+TRACE https://ku.edu.np/docs.json -> Status 200
+Response head: 'TRACE /docs.json HTTP/1.1\r\nHost: ku.edu.np\r\nAccept-Encoding: identity\r\nUser-Agent: python-urllib3/2.6.3\r\nContent-Length: 0\r\n\r\n'
+TRACE https://ku.edu.np/.well-known/jwks.json -> Status 200
+Response head: 'TRACE /.well-known/jwks.json HTTP/1.1\r\nHost: ku.edu.np\r\nAccept-Encoding: identity\r\nUser-Agent: python-urllib3/2.6.3\r\nContent-Length: 0\r\n\r\n'
+TRACE https://ku.edu.np/swagger.json -> Status 200
+Response head: 'TRACE /swagger.json HTTP/1.1\r\nHost: ku.edu.np\r\nAccept-Encoding: identity\r\nUser-Agent: python-urllib3/2.6.3\r\nContent-Length: 0\r\n\r\n'

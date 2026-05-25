@@ -1,0 +1,260 @@
+{% extends 'scanner/base.html' %}
+
+{% block title %}User Guide - API Sentinel{% endblock %}
+
+{% block content %}
+<div style="max-width: 1100px; margin: 0 auto; padding-bottom: 60px;">
+    
+    <!-- Hero Header -->
+    <div style="margin-bottom: 40px; border-bottom: 1px solid var(--card-border); padding-bottom: 30px;">
+        <h1 style="font-size: 36px; margin-bottom: 12px; color: var(--text-main); font-weight: 800; letter-spacing: -1px;">User Guide & Documentation</h1>
+        <p style="color: var(--text-muted); font-size: 18px; max-width: 700px; line-height: 1.6;">
+            Learn how to leverage API Sentinel to secure your infrastructure, automate scans, and interpret security findings with precision.
+        </p>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 280px 1fr; gap: 40px;">
+        
+        <!-- Sticky Sidebar Navigation -->
+        <aside style="position: sticky; top: 100px; height: fit-content; margin-top: 10px;">
+            <a href="{% url 'new_scan' %}" class="btn-primary" style="margin-bottom: 24px; width: 100%; padding: 14px; border-radius: 12px; font-size: 14px; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--accent-cyan); color: #000; font-weight: 700; box-shadow: 0 4px 15px rgba(0, 240, 255, 0.3); transition: all 0.2s;">
+                <i class="fas fa-bolt"></i> Quick Scan
+            </a>
+
+            <p style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); margin-bottom: 16px; font-weight: 700;">Sections</p>
+            <nav id="documentation-nav" style="display: flex; flex-direction: column; gap: 10px;">
+                <a href="#quickstart" class="doc-nav-btn active"><i class="fas fa-rocket"></i> Quick Start</a>
+                <a href="#scanning-modes" class="doc-nav-btn"><i class="fas fa-search-plus"></i> Scanning Modes</a>
+                <a href="#findings" class="doc-nav-btn"><i class="fas fa-bug"></i> Findings & Severity</a>
+                <a href="#threat-intel" class="doc-nav-btn"><i class="fas fa-globe"></i> Threat Map & Intel</a>
+                <a href="#integrations" class="doc-nav-btn"><i class="fas fa-plug"></i> Webhooks & API</a>
+                <a href="#mfa" class="doc-nav-btn"><i class="fas fa-shield-alt"></i> Security & 2FA</a>
+            </nav>
+        </aside>
+
+        <!-- Main Documentation Content -->
+        <div style="display: flex; flex-direction: column; gap: 60px;">
+            
+            <!-- Quick Start -->
+            <section id="quickstart">
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+                    <div style="width: 32px; height: 32px; border-radius: 8px; background: var(--accent); color: white; display: flex; align-items: center; justify-content: center;"><i class="fas fa-rocket"></i></div>
+                    <h2 style="margin: 0; font-size: 24px; font-weight: 700; border: none; padding: 0;">Quick Start</h2>
+                </div>
+                <div class="card" style="padding: 24px; background: rgba(88, 166, 255, 0.02); border: 1px dashed var(--card-border);">
+                    <p style="margin-top: 0;">Running your first scan is simple:</p>
+                    <ol style="color: var(--text-muted); line-height: 2;">
+                        <li>Navigate to <strong>Threat Hunt</strong> (New Scan) in the sidebar.</li>
+                        <li>Enter your target URL (e.g., <code>https://api.example.com/swagger.json</code>).</li>
+                        <li>Select your scan options (DAST vs SAST).</li>
+                        <li>Click <strong>Start Hunting</strong> and watch the live progress.</li>
+                    </ol>
+                </div>
+            </section>
+
+            <!-- Scanning Modes -->
+            <section id="scanning-modes">
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+                    <div style="width: 32px; height: 32px; border-radius: 8px; background: #6c4cc9; color: white; display: flex; align-items: center; justify-content: center;"><i class="fas fa-search-plus"></i></div>
+                    <h2 style="margin: 0; font-size: 24px; font-weight: 700; border: none; padding: 0;">Scanning Modes</h2>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div class="card" style="padding: 20px;">
+                        <h4 style="margin-top: 0; color: var(--accent);"><i class="fas fa-bolt"></i> DAST (Dynamic)</h4>
+                        <p style="font-size: 13px; color: var(--text-muted); line-height: 1.5;">
+                            Active scanning against live endpoints. We fuzz parameters, test for BOLA, BFLA, and injection vulnerabilities by interacting with your API in real-time.
+                        </p>
+                    </div>
+                    <div class="card" style="padding: 20px;">
+                        <h4 style="margin-top: 0; color: #f0ad4e;"><i class="fas fa-code"></i> SAST (Static)</h4>
+                        <p style="font-size: 13px; color: var(--text-muted); line-height: 1.5;">
+                            Source code analysis. Provide a Git URL or file, and we scan for secrets, hardcoded endpoints, and insecure code patterns before deployment.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Findings -->
+            <section id="findings">
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+                    <div style="width: 32px; height: 32px; border-radius: 8px; background: #f85149; color: white; display: flex; align-items: center; justify-content: center;"><i class="fas fa-bug"></i></div>
+                    <h2 style="margin: 0; font-size: 24px; font-weight: 700; border: none; padding: 0;">Findings & Severity</h2>
+                </div>
+                <p style="color: var(--text-muted); line-height: 1.6;">
+                    Every finding includes a <strong>Confidence Score</strong> and <strong>Verification Proof</strong>. 
+                </p>
+                <div style="background: var(--card-bg); border-radius: 12px; border: 1px solid var(--card-border); overflow: hidden;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                        <tr style="background: rgba(255,255,255,0.02);">
+                            <th style="padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--card-border);">Severity</th>
+                            <th style="padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--card-border);">Impact</th>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px 16px; border-bottom: 1px solid var(--card-border);"><span class="severity sev-critical">Critical</span></td>
+                            <td style="padding: 12px 16px; border-bottom: 1px solid var(--card-border); color: var(--text-muted);">Direct compromise, data breach, or RCE possible.</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px 16px; border-bottom: 1px solid var(--card-border);"><span class="severity sev-high">High</span></td>
+                            <td style="padding: 12px 16px; border-bottom: 1px solid var(--card-border); color: var(--text-muted);">Sensitive data exposure or authorization bypass.</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px 16px; border-bottom: 1px solid var(--card-border);"><span class="severity sev-medium">Medium</span></td>
+                            <td style="padding: 12px 16px; border-bottom: 1px solid var(--card-border); color: var(--text-muted);">Resource consumption or limited info disclosure.</td>
+                        </tr>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Threat Intel -->
+            <section id="threat-intel">
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+                    <div style="width: 32px; height: 32px; border-radius: 8px; background: #007bff; color: white; display: flex; align-items: center; justify-content: center;"><i class="fas fa-globe"></i></div>
+                    <h2 style="margin: 0; font-size: 24px; font-weight: 700; border: none; padding: 0;">Threat Map & Intel</h2>
+                </div>
+                <p style="color: var(--text-muted); line-height: 1.6;">
+                    Visualize global attack vectors and track active threats in real-time.
+                </p>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div class="card" style="padding: 20px;">
+                        <h4 style="margin-top: 0;"><i class="fas fa-map-marked-alt"></i> Global Threat Map</h4>
+                        <p style="font-size: 13px; color: var(--text-muted); line-height: 1.5;">Identify the geographic origin of attempts and discovered vulnerabilities across your distributed infrastructure.</p>
+                    </div>
+                    <div class="card" style="padding: 20px;">
+                        <h4 style="margin-top: 0;"><i class="fas fa-stream"></i> Intel Stream</h4>
+                        <p style="font-size: 13px; color: var(--text-muted); line-height: 1.5;">A real-time feed of detected anomalies, leaked credentials, and potential OBA/BOLA attempts.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Integrations -->
+            <section id="integrations">
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+                    <div style="width: 32px; height: 32px; border-radius: 8px; background: #2ea043; color: white; display: flex; align-items: center; justify-content: center;"><i class="fas fa-plug"></i></div>
+                    <h2 style="margin: 0; font-size: 24px; font-weight: 700; border: none; padding: 0;">Webhooks & API</h2>
+                </div>
+                <p style="color: var(--text-muted); line-height: 1.6;">
+                    Connect API Sentinel to your internal tools. We support Slack, Discord, and custom JSON webhooks.
+                </p>
+                <div style="padding: 20px; background: #0d1117; border-radius: 12px; border: 1px solid var(--card-border);">
+                    <code style="color: #58a6ff; font-family: monospace; font-size: 13px;">POST /api/notifications/</code>
+                    <p style="margin-top: 10px; font-size: 12px; color: #8b949e;">Receive automated alerts when a Critical finding is detected.</p>
+                </div>
+            </section>
+
+            <!-- MFA -->
+            <section id="mfa">
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+                    <div style="width: 32px; height: 32px; border-radius: 8px; background: #ffc107; color: #000; display: flex; align-items: center; justify-content: center;"><i class="fas fa-shield-alt"></i></div>
+                    <h2 style="margin: 0; font-size: 24px; font-weight: 700; border: none; padding: 0;">Security & 2FA</h2>
+                </div>
+                <p style="color: var(--text-muted); line-height: 1.6;">
+                    Protect your account with Multi-Factor Authentication (MFA).
+                </p>
+                <div class="card" style="padding: 24px;">
+                    <p style="margin-top: 0;">To enable 2FA:</p>
+                    <ul style="color: var(--text-muted); line-height: 2; margin-bottom: 0;">
+                        <li>Go to <strong>Profile Settings</strong>.</li>
+                        <li>Click <strong>Enable 2FA</strong>.</li>
+                        <li>Scan the QR code with your chosen authenticator app (Google Authenticator, Authy, etc.).</li>
+                        <li>Verify the code to secure your account.</li>
+                    </ul>
+                </div>
+            </section>
+            <!-- Bottom CTA -->
+            <div style="border-top: 1px solid var(--card-border); padding-top: 40px; text-align: center;">
+                <h3 style="margin-top: 0;">Ready to secure your APIs?</h3>
+                <p style="color: var(--text-muted); margin-bottom: 24px;">Start your first threat hunt today and identify critical infrastructure risks.</p>
+                <a href="{% url 'new_scan' %}" class="btn btn-primary" style="padding: 14px 40px; border-radius: 12px; font-weight: 600; text-decoration: none; font-size: 16px; display: inline-flex; align-items: center; gap: 12px;">
+                    <i class="fas fa-plus"></i> New Scan Now
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const navLinks = document.querySelectorAll('#documentation-nav a');
+        const sections = document.querySelectorAll('section');
+
+        // Smooth scroll for nav links
+        navLinks.forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                const targetId = this.getAttribute('href');
+                const targetSection = document.querySelector(targetId);
+                
+                if (targetSection) {
+                    window.scrollTo({
+                        top: targetSection.offsetTop - 100, // Better offset for sticky header
+                        behavior: 'smooth'
+                    });
+                }
+            });
+        });
+
+        // Simple scroll spy to highlight active section
+        window.addEventListener('scroll', () => {
+            let current = "quickstart";
+            sections.forEach(section => {
+                const sectionTop = section.offsetTop;
+                if (pageYOffset >= (sectionTop - 150)) {
+                    current = section.getAttribute('id');
+                }
+            });
+
+            navLinks.forEach(link => {
+                link.classList.remove('active');
+                if (link.getAttribute('href') === `#${current}`) {
+                    link.classList.add('active');
+                }
+            });
+        });
+    });
+</script>
+
+<style>
+    section {
+        scroll-margin-top: 100px;
+    }
+    .doc-nav-btn {
+        text-decoration: none;
+        color: var(--text-muted);
+        padding: 10px 16px;
+        border-radius: 10px;
+        font-weight: 500;
+        font-size: 14px;
+        transition: all 0.2s;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        border: 1px solid transparent;
+    }
+    .doc-nav-btn i {
+        width: 16px;
+        text-align: center;
+        opacity: 0.7;
+    }
+    .doc-nav-btn:hover {
+        color: var(--accent);
+        background: rgba(88, 166, 255, 0.05);
+        border-color: rgba(88, 166, 255, 0.1);
+    }
+    .doc-nav-btn.active {
+        background: rgba(88, 166, 255, 0.08);
+        color: var(--accent);
+        font-weight: 600;
+        border-color: rgba(88, 166, 255, 0.2);
+    }
+    .doc-nav-btn.active i {
+        opacity: 1;
+    }
+    .card {
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    }
+</style>
+{% endblock %}

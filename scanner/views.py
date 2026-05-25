@@ -240,6 +240,13 @@ def test_webhook_api(request):
             
     return JsonResponse({"status": "error", "message": "Invalid request method."})
 
+@login_required
+def user_guide_view(request):
+    """
+    Renders the platform documentation and user guide.
+    """
+    return render(request, 'scanner/user_guide.html')
+
 # ==============================================================================
 # 2. DASHBOARD & SCANNING LOGIC
 # ==============================================================================
@@ -588,6 +595,76 @@ def scan_view(request):
 def scan_progress_view(request, report_id):
     report = get_object_or_404(ScanReport, pk=report_id, user=request.user)
     return render(request, 'scanner/scan_progress.html', {'report': report})
+
+
+# ---------------------------------------------------------------------------
+# Re-scan — relaunch the same target with the same options as a previous scan
+# ---------------------------------------------------------------------------
+# Lets the user click one button on the Report Detail or Investigate page to
+# kick off a fresh scan against the original target. No copy-paste of URL
+# required. Defaults to a DAST scan with the standard option set unless the
+# original was a SAST scan, in which case it re-runs SAST.
+# ---------------------------------------------------------------------------
+@login_required
+def rescan_view(request, report_id):
+    old_report = get_object_or_404(ScanReport, pk=report_id, user=request.user)
+    original_target = old_report.target_url or ""
+
+    # Reuse the same scan-options profile (defaults turned on)
+    scan_options = {
+        'bola': True, 'auth': True, 'injection': True, 'ratelimit': True,
+        'jwt': True, 'jwt_attacks': True, 'ssrf': True, 'sensitive_data': True,
+        'hidden_params': True, 'mass_assignment': True, 'xxe': True,
+        'unsafe_methods': True, 'smart_fuzz': True, 'debug': True,
+        'sast_shadow_api': True, 'sast_secrets': True, 'sast_sqli': True,
+        'sast_cors': True, 'sast_ratelimit': True, 'confidence_threshold': 60,
+    }
+
+    # SAST re-scan: target_url is prefixed with "SAST:"
+    if original_target.startswith("SAST:") or original_target.endswith(".git") \
+            or "github.com" in original_target.lower():
+        git_url = original_target.replace("SAST:", "").strip()
+        new_report = ScanReport.objects.create(
+            user=request.user,
+            target_url=f"SAST: {git_url}",
+            scan_date=timezone.now(),
+            status="Running",
+            result_json={"scan_log": [f"Re-scanning (SAST) {git_url}..."]},
+        )
+        user_scan_pool.submit(
+            run_scan_in_background, new_report.id,
+            None, None, {}, scan_options, is_sast=True, git_url=git_url,
+        )
+        messages.success(request, f"Re-scan started against {git_url}.")
+        return redirect('scan_progress', report_id=new_report.id)
+
+    # DAST re-scan: try to fetch the spec from the target URL again
+    spec_content = None
+    base_url = None
+    if original_target:
+        spec_content = fetch_swagger_from_url(original_target)
+        parsed = urlparse(original_target)
+        base_url = f"{parsed.scheme}://{parsed.netloc}" if parsed.scheme else original_target
+
+    # If we couldn't fetch a spec, run a target-only scan (works for endpoints
+    # that don't expose Swagger — the scanner still does discovery + active scan)
+    if not spec_content:
+        spec_content = ""
+
+    new_report = ScanReport.objects.create(
+        user=request.user,
+        target_url=original_target,
+        scan_date=timezone.now(),
+        status="Running",
+        result_json={"scan_log": [f"Re-scanning {original_target}..."]},
+    )
+    user_scan_pool.submit(
+        run_scan_in_background, new_report.id, spec_content,
+        base_url or original_target, {}, scan_options,
+        is_sast=False, git_url=None,
+    )
+    messages.success(request, f"Re-scan started against {original_target}.")
+    return redirect('scan_progress', report_id=new_report.id)
 
 @login_required
 def scan_status_api(request, report_id):
@@ -1417,7 +1494,7 @@ def notifications_api(request):
                 "severity": sev,
                 "confidence": v.get("confidence", 0),
                 "scan_date": r.scan_date.isoformat(),
-                "url": reverse("investigate_finding", args=[r.id, slugify(v.get("name", ""))]),
+                "url": reverse("investigate", args=[r.id, slugify(v.get("name", ""))]),
             })
             unread += 1
             if len(items) >= 10:

@@ -1,6 +1,19 @@
 version: '3.8'
 
 services:
+  app:
+    build: .
+    container_name: api_sentinel_app
+    ports:
+      - "8000:8000"
+    env_file: .env
+    depends_on:
+      - db
+    volumes:
+      - .:/app
+    environment:
+      DB_HOST: db
+
   db:
     image: mysql:8.0
     container_name: api_sentinel_mysql

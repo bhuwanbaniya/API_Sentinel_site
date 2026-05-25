@@ -7,15 +7,23 @@
 <div class="header" style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 30px;">
     <div>
         <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 5px;">
-            <span class="badge" style="background: {{ sev_colour }}; color: white; padding: 4px 10px; font-size: 11px; border-radius: 4px;">{{ finding.severity|upper }}</span>
+            <span class="badge bg-sev-{{ finding.severity|lower }}" style="color: white; padding: 4px 10px; font-size: 11px; border-radius: 4px;">{{ finding.severity|upper }}</span>
             <span style="color: var(--text-muted); font-size: 13px;">Finding {{ finding_index }} of {{ total_findings }}</span>
         </div>
         <h1 style="margin-top: 0; margin-bottom: 5px;">Investigation: {{ finding.name }}</h1>
         <p style="color: var(--text-muted); font-size: 14px; margin: 0;">Detailed forensic breakdown for <strong style="color: var(--accent);">{{ report.target_url }}</strong></p>
     </div>
     <div style="display: flex; gap: 10px;">
-        <a href="{% url 'report_detail' report.id %}" class="btn btn-secondary" style="font-size: 13px; padding: 8px 15px;">&larr; Back to Report</a>
-        <a href="{% url 'download_pdf' report.id %}" class="btn" style="background: #40A8A8; font-size: 13px; padding: 8px 15px;">Download Full PDF</a>
+        <a href="{% url 'report_detail' report.id %}" class="btn-secondary-premium" style="font-size: 13px; padding: 8px 15px;">&larr; Back to Report</a>
+        <form method="post" action="{% url 'rescan' report.id %}" style="margin:0;"
+              onsubmit="return confirm('Re-scan {{ report.target_url|escapejs }}?');">
+            {% csrf_token %}
+            <button type="submit" class="btn-premium"
+                    style="background: #6c4cc9; font-size: 13px; padding: 8px 15px; border: none; cursor: pointer; color: white;">
+                &#10227; Re-scan
+            </button>
+        </form>
+        <a href="{% url 'download_pdf' report.id %}" class="btn-premium" style="background: #40A8A8; font-size: 13px; padding: 8px 15px;">Download Full PDF</a>
     </div>
 </div>
 
@@ -23,7 +31,7 @@
     <!-- LEFT: THE CORE INVESTIGATION -->
     <div class="main-column">
         <!-- VULNERABILITY SUMMARY -->
-        <div class="card" style="margin-bottom: 24px; border-left: 5px solid {{ sev_colour }};">
+        <div class="card border-sev-{{ finding.severity|lower }}" style="margin-bottom: 24px; border-left-width: 5px;">
             <h3 style="margin-top: 0; padding-bottom: 10px; border-bottom: 1px solid var(--card-border);">Technical Description</h3>
             <p style="line-height: 1.6; font-size: 15px; color: var(--text-main);">{{ finding.description }}</p>
             
@@ -126,7 +134,7 @@
                     <span class="severity sev-{{ r.severity|lower }}" style="font-size: 9px; padding: 2px 6px;">{{ r.severity }}</span>
                     <div style="font-size: 13px; font-weight: bold; margin: 5px 0;">{{ r.name }}</div>
                     <div style="font-size: 11px; color: var(--text-muted); font-family: monospace;">{{ r.path|truncatechars:30 }}</div>
-                    <a href="{% url 'investigate_finding' report.id r.slug %}" style="display: inline-block; margin-top: 10px; font-size: 11px; color: var(--accent); text-decoration: none;">Explore Finding &rarr;</a>
+                    <a href="{% url 'investigate' report.id r.slug %}" class="btn-secondary-premium" style="display: inline-flex; margin-top: 10px; font-size: 11px; padding: 5px 12px;">Explore Finding &rarr;</a>
                 </div>
                 {% empty %}
                 <div style="padding: 20px; text-align: center; color: var(--text-muted); font-size: 13px;">No related findings.</div>

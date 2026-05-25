@@ -16,31 +16,11 @@
             <br><span style="font-size: 0.85em; color: var(--text-muted);">Started: {{ active_scan.scan_date|date:"H:i" }}</span>
         </div>
     </div>
-    <a href="{% url 'scan_progress' active_scan.id %}" class="btn btn-primary" style="font-size: 13px; padding: 6px 12px; font-weight: 500;">View Live Terminal &rarr;</a>
+    <a href="{% url 'scan_progress' active_scan.id %}" class="btn-premium" style="font-size: 12px; padding: 8px 16px;">View Live Terminal &rarr;</a>
 </div>
 {% endif %}
 
-<style>
-    @keyframes rotation { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-    .btn-investigate-premium {
-        background: #F0943A;
-        color: white;
-        font-size: 11px;
-        padding: 5px 12px;
-        font-weight: 600;
-        text-decoration: none;
-        border-radius: 4px;
-        border: 1px solid rgba(255,255,255,0.1);
-        display: inline-block;
-        transition: all 0.2s ease;
-    }
-    .btn-investigate-premium:hover {
-        background: #ffaa4f;
-        transform: translateY(-2px);
-        box-shadow: 0 4px 12px rgba(240, 148, 58, 0.3);
-        color: white;
-    }
-</style>
+<!-- --- END OF NEW BANNER --- -->
 <!-- --- END OF NEW BANNER --- -->
 
 <div class="dashboard-layout">
@@ -94,7 +74,7 @@
                     <div class="feed-item-title">{{ report.target_url|truncatechars:60 }}</div>
                     <div class="feed-item-desc" style="display: flex; justify-content: space-between; align-items: center;">
                         <span>Vulnerabilities: {{ report.result_json.vulnerabilities|length|default:0 }}</span>
-                        <a href="{% url 'report_detail' report.id %}" class="btn-outline">View Report</a>
+                        <a href="{% url 'report_detail' report.id %}" class="btn-secondary-premium" style="font-size: 11px; padding: 6px 12px;">View Report</a>
                     </div>
                 </div>
             {% empty %}
@@ -118,8 +98,8 @@
                     </div>
                     <div class="feed-item-title">{{ f.name }}</div>
                     <div class="feed-item-desc">Target: {{ f.target|truncatechars:40 }}</div>
-                    <a href="{% url 'investigate_finding' f.report_id f.name|slugify %}" class="btn-investigate-premium" style="margin-top: 10px;">
-                        Investigate &rarr;
+                    <a href="{% url 'investigate' f.report_id f.name|slugify %}" class="btn-investigate-premium" style="margin-top: 10px; font-size: 11px; padding: 6px 12px; display: inline-flex; align-items: center; gap: 5px;">
+                        Investigate <i class="fas fa-arrow-right"></i>
                     </a>
                 </div>
                 {% empty %}

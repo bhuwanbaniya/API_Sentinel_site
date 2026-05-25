@@ -1,0 +1,62 @@
+{
+  "target": "http://127.0.0.1:5000",
+  "status": "Completed",
+  "vulnerabilities": [
+    {
+      "name": "Unencrypted Transport",
+      "severity": "High",
+      "description": "API is available via HTTP. [Violates GDPR Art. 32 / PCI-DSS 4.1]",
+      "cvss": 5.9,
+      "owasp": "API8:2023 Security Misconfiguration",
+      "confidence": 100,
+      "path": "/",
+      "mitre_attack": {
+        "id": "T1190",
+        "name": "Exploit Public-Facing Application",
+        "tactic": "Initial Access",
+        "url": "https://attack.mitre.org/techniques/T1190/"
+      }
+    },
+    {
+      "name": "Exposed Infrastructure Services",
+      "severity": "High",
+      "description": "The following sensitive ports are publicly exposed: 3306 (MySQL), 27017 (MongoDB). [Violates NIST SP 800-53]",
+      "cvss": 7.5,
+      "owasp": "API8:2023 Security Misconfiguration",
+      "confidence": 60,
+      "path": "/",
+      "mitre_attack": {
+        "id": "T1133",
+        "name": "External Remote Services",
+        "tactic": "Initial Access",
+        "url": "https://attack.mitre.org/techniques/T1133/"
+      }
+    }
+  ],
+  "endpoints": [],
+  "mitre_attack_summary": {
+    "by_technique": [
+      {
+        "id": "T1190",
+        "name": "Exploit Public-Facing Application",
+        "tactic": "Initial Access",
+        "url": "https://attack.mitre.org/techniques/T1190/",
+        "count": 1,
+        "severity": "High"
+      },
+      {
+        "id": "T1133",
+        "name": "External Remote Services",
+        "tactic": "Initial Access",
+        "url": "https://attack.mitre.org/techniques/T1133/",
+        "count": 1,
+        "severity": "High"
+      }
+    ],
+    "by_tactic": {
+      "Initial Access": 2
+    },
+    "total": 2
+  },
+  "findings_count": 2
+}

@@ -10,9 +10,13 @@
     </div>
     
     <div style="display: flex; gap: 10px; align-items: center;">
-        <input type="text" id="node-search" placeholder="Filter paths (e.g. admin)..." style="background: var(--bg-hover); color: var(--text-main); border: 1px solid var(--card-border); padding: 8px 12px; border-radius: 6px; outline: none; width: 220px; font-family: inherit;">
-        <button id="btn-attack-path" onclick="toggleAttackPaths()" style="background: transparent; color: #f85149; border: 1px solid #f85149; padding: 8px 12px; border-radius: 6px; cursor: pointer; transition: all 0.3s; display: flex; align-items: center; gap: 5px;"><i class="fas fa-fire"></i> Attack Paths</button>
-        <button onclick="exportNetwork()" style="background: transparent; color: var(--accent); border: 1px solid var(--accent); padding: 8px 12px; border-radius: 6px; cursor: pointer; transition: all 0.3s; display: flex; align-items: center; gap: 5px;"><i class="fas fa-download"></i> Export</button>
+        <input type="text" id="node-search" placeholder="Filter paths (e.g. admin)..." style="background: var(--bg-hover); color: var(--text-main); border: 1px solid var(--card-border); padding: 8px 12px; border-radius: 4px; outline: none; width: 220px; font-family: inherit; font-size: 13px; transition: border-color 0.2s;">
+        <button id="btn-attack-path" onclick="toggleAttackPaths()" class="btn-danger-premium" style="font-size: 11px; padding: 7px 14px; border: 1px solid rgba(248,81,73,0.3); background: rgba(248,81,73,0.05);">
+            <i class="fas fa-fire"></i> Attack Paths
+        </button>
+        <button onclick="exportNetwork()" class="btn-secondary-premium" style="font-size: 11px; padding: 7px 14px;">
+            <i class="fas fa-download"></i> Export
+        </button>
         
         {# ----- Target Selection Dropdown (prominent, labelled) ----- #}
         <form method="GET" action="{% url 'topology' %}" class="target-select-wrap" style="display: flex; margin: 0; align-items: center; gap: 8px;">
@@ -187,8 +191,8 @@
 
 <script type="text/javascript">
     document.addEventListener("DOMContentLoaded", function() {
-        var rawNodes = {{ nodes_json|safe }};
-        var rawEdges = {{ edges_json|safe }};
+        var rawNodes = JSON.parse('{{ nodes_json|safe|escapejs }}' || '[]');
+        var rawEdges = JSON.parse('{{ edges_json|safe|escapejs }}' || '[]');
         
         if (!rawNodes || rawNodes.length === 0) return;
 

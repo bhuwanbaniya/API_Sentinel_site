@@ -4,8 +4,42 @@
 {% block title %}Report Detail - API Sentinel{% endblock %}
 
 {% block content %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
+    .vuln-premium {
+        background: rgba(255,255,255,0.02);
+        padding: 1.5rem;
+        margin-bottom: 15px;
+        border-radius: 4px;
+        border: 1px solid var(--card-border);
+        border-left: 4px solid #444; /* color overridden by inline style */
+        transition: transform 0.2s ease;
+    }
+    .vuln-premium:hover { transform: translateX(4px); background: rgba(255,255,255,0.035); }
+    .cvss-tag-premium, .conf-tag-premium {
+        margin-left: 5px;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: bold;
+        color: white;
+        display: inline-block;
+    }
+    .mitre-tag-premium {
+        text-decoration: none;
+        display: inline-block;
+        padding: 6px 10px;
+        border-radius: 4px;
+        font-size: 12px;
+        font-weight: 500;
+        color: white;
+        border: 1px solid rgba(255,255,255,0.15);
+        transition: all 0.2s ease;
+    }
+    .mitre-tag-premium:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        filter: brightness(1.1);
+    }
     .btn-investigate-premium {
         background: #F0943A;
         color: white;
@@ -32,15 +66,23 @@
         <p>Detailed view of vulnerabilities and remediation advice.</p>
     </div>
     <div style="display: flex; gap: 10px; align-items: center;">
-        <a href="{% url 'scan_history' %}" class="btn btn-secondary" style="font-size: 13px; padding: 8px 15px;">&larr; Back to History</a>
-        <div style="display: flex; gap: 5px;">
-            <a href="{% url 'export_executive' report.id %}" class="btn" style="background: #58a6ff; font-size: 13px; padding: 8px 15px;">
+        <a href="{% url 'scan_history' %}" class="btn-secondary-premium" style="font-size: 12px; padding: 8px 15px;">&larr; Back to History</a>
+        <form method="post" action="{% url 'rescan' report.id %}" style="margin:0;"
+              onsubmit="return confirm('Re-scan {{ report.target_url|escapejs }}?');">
+            {% csrf_token %}
+            <button type="submit" class="btn-premium"
+                    style="background: #6c4cc9; font-size: 12px; padding: 8px 15px; border: none; cursor: pointer; color: white;">
+                &#10227; Re-scan
+            </button>
+        </form>
+        <div style="display: flex; gap: 8px;">
+            <a href="{% url 'export_executive' report.id %}" class="btn-premium" style="font-size: 12px; padding: 8px 15px;">
                 Executive Report
             </a>
-            <a href="{% url 'download_pdf' report.id %}" class="btn" style="background: #40A8A8; font-size: 13px; padding: 8px 15px;">
+            <a href="{% url 'download_pdf' report.id %}" class="btn-premium" style="background: #40A8A8; font-size: 12px; padding: 8px 15px;">
                 Download PDF
             </a>
-            <a href="{% url 'download_sarif' report.id %}" class="btn btn-secondary" style="font-size: 13px; padding: 8px 15px;">
+            <a href="{% url 'download_sarif' report.id %}" class="btn-secondary-premium" style="font-size: 12px; padding: 8px 15px;">
                 Export SARIF
             </a>
         </div>
@@ -69,9 +111,7 @@
         {% for tech in mitre_summary.by_technique %}
             <a href="{{ tech.url }}" target="_blank" rel="noopener"
                title="{{ tech.tactic }} — {{ tech.name }} ({{ tech.count }} finding{{ tech.count|pluralize }})"
-               style="text-decoration: none; display: inline-block; padding: 6px 10px; border-radius: 4px; font-size: 12px; font-weight: 500;
-                      background: {% if tech.severity == 'Critical' %}#8B0000{% elif tech.severity == 'High' %}#E54F4F{% elif tech.severity == 'Medium' %}#F0943A{% elif tech.severity == 'Low' %}#40A8A8{% else %}#444{% endif %};
-                      color: white; border: 1px solid rgba(255,255,255,0.15);">
+               class="mitre-tag-premium bg-sev-{{ tech.severity|lower }}">
                 {{ tech.id }} <span style="opacity: 0.85; font-weight: normal;">— {{ tech.name }}</span>
                 <span style="background: rgba(0,0,0,0.25); border-radius: 10px; padding: 1px 6px; margin-left: 5px; font-size: 11px;">{{ tech.count }}</span>
             </a>
@@ -85,18 +125,15 @@
         <h2>Vulnerabilities ({{ vulnerabilities|length }})</h2>
         <div style="max-height: 500px; overflow-y: auto; padding-right: 10px;">
             {% for vuln in vulnerabilities %}
-                <div class="vuln" style="background: rgba(255,255,255,0.02); padding: 1.5rem; border-left: 4px solid 
-                    {% if vuln.severity == 'High' %}#E54F4F{% elif vuln.severity == 'Medium' %}#F0943A{% else %}#40A8A8{% endif %}; 
-                    margin-bottom: 15px; border-radius: 4px; border-top: 1px solid var(--card-border); border-right: 1px solid var(--card-border); border-bottom: 1px solid var(--card-border);">
-                    
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <div class="vuln-premium border-sev-{{ vuln.severity|lower }}">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                         <div>
                             <span class="badge severity-{{ vuln.severity|lower }}">{{ vuln.severity }}</span>
                             {% if vuln.cvss %}
-                            <span style="margin-left: 5px; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; background: {% if vuln.cvss >= 9.0 %}#8B0000{% elif vuln.cvss >= 7.0 %}#E54F4F{% elif vuln.cvss >= 4.0 %}#F0943A{% else %}#40A8A8{% endif %}; color: white; display: inline-block;">CVSS {{ vuln.cvss }}</span>
+                            <span class="cvss-tag-premium bg-sev-{{ vuln.severity|lower }}">CVSS {{ vuln.cvss }}</span>
                             {% endif %}
                             {% if vuln.confidence %}
-                            <span title="Verifier confidence: {{ vuln.confidence }}/100" style="margin-left: 5px; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; background: {% if vuln.confidence >= 90 %}#1f7a3a{% elif vuln.confidence >= 70 %}#2d8b6e{% elif vuln.confidence >= 50 %}#7a6b1f{% else %}#777{% endif %}; color: white; display: inline-block;">CONF {{ vuln.confidence }}</span>
+                            <span title="Verifier confidence: {{ vuln.confidence }}/100" class="conf-tag-premium" style="background: {% if vuln.confidence >= 90 %}#1f7a3a{% elif vuln.confidence >= 70 %}#2d8b6e{% elif vuln.confidence >= 50 %}#7a6b1f{% else %}#777{% endif %};">CONF {{ vuln.confidence }}</span>
                             {% endif %}
                             {% if vuln.owasp %}
                             <span style="margin-left: 5px; padding: 2px 6px; border-radius: 4px; font-size: 11px; background: #2B3544; color: #acc5e3; border: 1px solid #4a5c75; display: inline-block;">{{ vuln.owasp }}</span>
@@ -106,7 +143,7 @@
                             {% endif %}
                             <strong style="margin-left: 10px; font-size: 15px;">{{ vuln.name }}</strong>
                         </div>
-                        <a href="{% url 'investigate_finding' report.id vuln.name|slugify %}" class="btn-investigate-premium">
+                        <a href="{% url 'investigate' report.id vuln.name|slugify %}" class="btn-investigate-premium">
                             Investigate Findings &rarr;
                         </a>
                     </div>

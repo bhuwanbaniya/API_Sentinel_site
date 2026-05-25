@@ -3,22 +3,102 @@
 {% block title %}Login - API Sentinel{% endblock %}
 
 {% block content %}
-<div class="card" style="width: 100%; max-width: 400px; padding: 40px; margin: auto;">
-    <h2 style="text-align: center; margin-bottom: 25px; justify-content: center; border-bottom: none;">Login</h2>
-    <form method="post">
-        {% csrf_token %}
-        <div style="margin-bottom: 15px;">
-            <label>Username</label>
-            {{ form.username }} 
+<!-- Two-column layout: branding on the left, login form pushed to the right -->
+<div style="display: grid; grid-template-columns: 1.2fr 1fr; min-height: calc(100vh - 120px); gap: 60px; align-items: center; padding: 0 8%; max-width: 1400px; margin: 0 auto;">
+
+    <!-- LEFT: brand / hero panel -->
+    <div style="padding: 40px 0;">
+        <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 32px;">
+            <div style="width: 60px; height: 60px; border-radius: 16px; background: linear-gradient(135deg, #58a6ff, #6c4cc9); display: flex; align-items: center; justify-content: center; font-size: 30px; box-shadow: 0 8px 16px rgba(108, 76, 201, 0.3);">🛡️</div>
+            <h1 style="margin: 0; font-size: 38px; color: var(--text-main); letter-spacing: -1px; font-weight: 800;">API Sentinel</h1>
         </div>
-        <div style="margin-bottom: 20px;">
-            <label>Password</label>
-            {{ form.password }}
+        <p style="font-size: 18px; line-height: 1.6; color: var(--text-muted); max-width: 480px; margin: 0 0 32px 0; font-weight: 400;">
+            Next-generation automated REST API security scanner with deep-packet inspection and zero-false-positive verification.
+        </p>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 500px;">
+            <div style="background: rgba(255,255,255,0.03); padding: 12px 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
+                <span style="color: var(--accent); margin-right: 8px;">✔</span> <span style="font-size: 13px; color: var(--text-muted);">OWASP Top 10</span>
+            </div>
+            <div style="background: rgba(255,255,255,0.03); padding: 12px 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
+                <span style="color: var(--accent); margin-right: 8px;">✔</span> <span style="font-size: 13px; color: var(--text-muted);">MITRE Mapping</span>
+            </div>
+            <div style="background: rgba(255,255,255,0.03); padding: 12px 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
+                <span style="color: var(--accent); margin-right: 8px;">✔</span> <span style="font-size: 13px; color: var(--text-muted);">BOLA/BFLA Checks</span>
+            </div>
+            <div style="background: rgba(255,255,255,0.03); padding: 12px 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
+                <span style="color: var(--accent); margin-right: 8px;">✔</span> <span style="font-size: 13px; color: var(--text-muted);">Auto Remediation</span>
+            </div>
         </div>
-        <button type="submit" class="btn btn-primary" style="width: 100%;">Sign In</button>
-    </form>
-    <p style="text-align: center; margin-top: 20px; color: var(--text-muted);">
-        Don't have an account? <a href="{% url 'register' %}" style="color: var(--accent); font-weight: 500; text-decoration: none;">Register</a>
-    </p>
+    </div>
+
+    <!-- RIGHT: login card centered in its column -->
+    <div style="display: flex; justify-content: center; width: 100%;">
+        <div class="card" style="width: 100%; max-width: 400px; padding: 40px; border-radius: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); background: var(--card-bg); border: 1px solid var(--card-border);">
+            <h2 style="text-align: left; margin-top: 0; margin-bottom: 8px; border-bottom: none; padding-bottom: 0; font-size: 26px; font-weight: 700;">Welcome back</h2>
+            <p style="color: var(--text-muted); font-size: 14px; margin: 0 0 28px 0;">Access your security dashboard.</p>
+            <form method="post">
+                {% csrf_token %}
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; font-size: 13px; color: var(--text-muted); font-weight: 500;">Username</label>
+                    <div style="position: relative;">
+                        <!-- Assuming the form widget takes standard styles or is replaced by CSS -->
+                        {{ form.username }}
+                    </div>
+                </div>
+                <div style="margin-bottom: 24px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <label style="font-size: 13px; color: var(--text-muted); font-weight: 500;">Password</label>
+                        <a href="{% url 'password_reset' %}" style="font-size: 12px; color: var(--accent); text-decoration: none; font-weight: 500;">Forgot Password?</a>
+                    </div>
+                    <div style="position: relative; display: flex; align-items: center;">
+                        {{ form.password }}
+                        <i class="fas fa-eye" id="togglePassword" style="position: absolute; right: 14px; cursor: pointer; color: var(--text-muted); font-size: 14px; transition: color 0.2s; z-index: 10;"></i>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; padding: 14px; border-radius: 10px; font-weight: 600; font-size: 15px; letter-spacing: 0.5px;">Sign In</button>
+            </form>
+            <p style="text-align: center; margin-top: 24px; margin-bottom: 0; color: var(--text-muted); font-size: 13px;">
+                Don't have an account?
+                <a href="{% url 'register' %}" style="color: var(--accent); font-weight: 600; text-decoration: none; margin-left: 4px;">Sign up</a>
+            </p>
+        </div>
+    </div>
+
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const togglePassword = document.querySelector('#togglePassword');
+        const password = document.querySelector('input[type="password"]');
+
+        if (togglePassword && password) {
+            togglePassword.addEventListener('click', function() {
+                // toggle the type attribute
+                const type = password.getAttribute('type') === 'password' ? 'text' : 'password';
+                password.setAttribute('type', type);
+                
+                // toggle the eye slash icon
+                this.classList.toggle('fa-eye-slash');
+                this.classList.toggle('fa-eye');
+                
+                // feedback color
+                this.style.color = type === 'text' ? 'var(--accent)' : 'var(--text-muted)';
+            });
+        }
+    });
+</script>
+
+<style>
+    /* Collapse to single column on narrow screens, but keep the card off-centre */
+    @media (max-width: 900px) {
+        div[style*="grid-template-columns: 1.4fr 1fr"] {
+            grid-template-columns: 1fr !important;
+            padding: 24px !important;
+        }
+        div[style*="justify-self: end"] {
+            justify-self: stretch !important;
+            max-width: 100% !important;
+        }
+    }
+</style>
 {% endblock %}
